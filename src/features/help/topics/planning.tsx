@@ -1,4 +1,4 @@
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Ellipsis, Plus } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, Ellipsis, Plus, X } from 'lucide-react'
 import { B, Bullets, Note, See, Shot, Step, Steps, Tip, Ui } from '../kit'
 import type { Topic } from '../types'
 
@@ -55,6 +55,35 @@ export const planning: Topic = {
               gets lost.
             </li>
           </Bullets>
+        </>
+      ),
+    },
+    {
+      id: 'row-menu',
+      title: 'Changing a workout from the plan',
+      keywords: 'remove exercise delete workout remove from plan move day reschedule calendar menu undo',
+      body: (
+        <>
+          <p>
+            The <Ui icon={Ellipsis} label="Actions" /> on a workout in the plan changes it without opening it:
+          </p>
+          <Bullets>
+            <li>
+              <B>Exercises</B>: tap <Ui icon={X} label="Remove" /> to take one out of a planned workout. It stays in the list, struck through,
+              with <Ui>Undo</Ui> until you close the sheet.
+            </li>
+            <li>
+              <B>Day</B>: move the workout to another day.
+            </li>
+            <li>
+              <B>Remove from plan…</B> takes a planned workout off your plan. The saved workout or program it came from stays as it is. On a
+              finished workout this is <B>Delete workout…</B>, which deletes what you logged too. Both ask first.
+            </li>
+          </Bullets>
+          <Note>
+            Coaches get the same menu on a client's plan, on the unstarted workouts they assigned: <B>Remove assignment…</B> takes one off the
+            client's plan. Once the client starts a workout, it's theirs.
+          </Note>
         </>
       ),
     },

@@ -34,7 +34,7 @@ export const trainMode: Topic = {
     {
       id: 'logging-sets',
       title: 'Logging sets',
-      keywords: 'log set complete check weight reps target hint differs from plan amber dot undo',
+      keywords: 'log set complete check weight reps target hint differs from plan amber dot undo distance time tempo',
       body: (
         <>
           <Steps>
@@ -57,6 +57,13 @@ export const trainMode: Topic = {
               are done.
             </li>
             <li>A set you logged differently from the plan gets an amber dot, and its target turns amber.</li>
+            <li>
+              An exercise with a <B>Time</B> or <B>Distance</B> column logs those too, planned values in faint text like the rest. A{' '}
+              <B>Tempo</B> shows under the target.{' '}
+              <See topic="building-a-workout" section="columns">
+                Columns
+              </See>
+            </li>
           </Bullets>
           <Detail
             name="train-logging"

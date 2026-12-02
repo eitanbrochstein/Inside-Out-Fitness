@@ -110,7 +110,7 @@ export function ClientPage() {
       </div>
 
       <SectionLabel className="mt-7 mb-2 px-1">Plan</SectionLabel>
-      <PlanCalendar ownerId={client.id} onAdd={addOn} />
+      <PlanCalendar ownerId={client.id} ownerName={client.name} onAdd={addOn} />
 
       <SectionLabel className="mt-7 mb-2 px-1">History</SectionLabel>
       {history.isPending ? (

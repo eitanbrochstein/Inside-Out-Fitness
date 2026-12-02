@@ -126,12 +126,29 @@ export function NotificationSettings({ isCoach }: { isCoach: boolean }) {
         {isCoach && (
           <Toggle
             label="Client activity"
-            hint="A client finishes a workout you assigned, or joins with your invite."
+            hint="A client finishes a workout you assigned, joins with your invite, or ends coaching."
             checked={prefs.client_activity}
             onChange={(client_activity) => update.mutate({ client_activity })}
           />
         )}
       </Card>
+
+      {isCoach && (
+        <Card className="mt-3 divide-y divide-border">
+          <Toggle
+            label="Planning reminders"
+            hint="Two weeks before a program you assigned ends, and when a client's plan from you has run out. Sent at 9 AM."
+            checked={prefs.planning_reminders}
+            onChange={(planning_reminders) => update.mutate({ planning_reminders })}
+          />
+          <Toggle
+            label="Missed workouts"
+            hint="A client's day passes without starting a workout you assigned. Sent the next morning at 9 AM."
+            checked={prefs.missed_workouts}
+            onChange={(missed_workouts) => update.mutate({ missed_workouts })}
+          />
+        </Card>
+      )}
     </>
   )
 }

@@ -40,7 +40,7 @@ import { Comments } from './Comments'
 import { ExerciseBlock } from './ExerciseBlock'
 import { ReorderList } from './ReorderList'
 import { CompletedSummary } from './SessionSummary'
-import { BlockActionsSheet, FinishSheet, MeasureSheet, ScheduleSheet, WorkoutActionsSheet } from './Sheets'
+import { BlockActionsSheet, ColumnsSheet, FinishSheet, ScheduleSheet, WorkoutActionsSheet } from './Sheets'
 import { SupersetCard } from './SupersetCard'
 import { TextBlock } from './TextBlock'
 import { TrainStrip } from './TrainStrip'
@@ -82,7 +82,7 @@ type SheetState =
   | { type: 'block'; block: BlockWithSets }
   | { type: 'max'; exerciseId: string; kind: MaxKind; n: number }
   | { type: 'picker'; replace: BlockWithSets | null; after?: BlockWithSets }
-  | { type: 'measure'; block: BlockWithSets }
+  | { type: 'columns'; block: BlockWithSets }
   | { type: 'finish' }
   | { type: 'workout' }
   | { type: 'schedule' }
@@ -398,7 +398,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     toggle,
     openBlockActions: (block) => openSheet({ type: 'block', block }),
     openMaxSheet: (exerciseId, kind) => openSheet({ type: 'max', exerciseId, kind, n: Date.now() }),
-    openMeasureSheet: (block) => openSheet({ type: 'measure', block }),
+    openColumnsSheet: (block) => openSheet({ type: 'columns', block }),
     addPaired: (block) => openSheet({ type: 'picker', replace: null, after: block }),
     deleteBlockWithUndo,
   }
@@ -549,9 +549,9 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
             title={sheet.type === 'picker' && sheet.replace ? 'Change exercise' : sheet.type === 'picker' && sheet.after ? 'Pair an exercise' : 'Add exercise'}
             onPick={pickExercise}
           />
-          <MeasureSheet
-            {...sheetProps('measure')}
-            block={sheet.type === 'measure' ? (doc.workout_blocks.find((b) => b.id === sheet.block.id) ?? sheet.block) : null}
+          <ColumnsSheet
+            {...sheetProps('columns')}
+            block={sheet.type === 'columns' ? (doc.workout_blocks.find((b) => b.id === sheet.block.id) ?? sheet.block) : null}
           />
           <MaxSheet
             key={sheet.type === 'max' ? sheet.n : 'max'}

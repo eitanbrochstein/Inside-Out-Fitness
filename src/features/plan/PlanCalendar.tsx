@@ -19,6 +19,7 @@ import { ease } from '@/ui/motion'
 import { SectionLabel } from '@/ui/SectionLabel'
 import { Dots } from './Dots'
 import { MonthGrid } from './MonthGrid'
+import { PlanRowSheet } from './PlanRowSheet'
 import { RunBanners } from './RunBanners'
 import { SaveWeeksSheet } from './SaveWeeksSheet'
 
@@ -41,9 +42,10 @@ const slide = {
 
 /**
  * Someone's plan, a week (or a month) at a time. The week and month live in the URL, so coming back
- * from a workout returns to the same place. `onAdd` puts a workout on a day.
+ * from a workout returns to the same place. `onAdd` puts a workout on a day. `ownerName` is the
+ * client's name when a coach is looking at their plan.
  */
-export function PlanCalendar({ ownerId, onAdd }: { ownerId?: string; onAdd?: (day: string) => void }) {
+export function PlanCalendar({ ownerId, ownerName, onAdd }: { ownerId?: string; ownerName?: string; onAdd?: (day: string) => void }) {
   const uid = useUserId()
   const owner = ownerId ?? uid
   const qc = useQueryClient()
@@ -122,7 +124,7 @@ export function PlanCalendar({ ownerId, onAdd }: { ownerId?: string; onAdd?: (da
               }}
             />
           ) : (
-            <WeekView owner={owner} monday={monday} today={today} onAdd={onAdd} />
+            <WeekView owner={owner} ownerName={ownerName} monday={monday} today={today} onAdd={onAdd} />
           )}
         </motion.div>
       </AnimatePresence>
@@ -204,8 +206,23 @@ function CalendarHeader({
   )
 }
 
-function WeekView({ owner, monday, today, onAdd }: { owner: string; monday: string; today: string; onAdd?: (day: string) => void }) {
+function WeekView({
+  owner,
+  ownerName,
+  monday,
+  today,
+  onAdd,
+}: {
+  owner: string
+  ownerName?: string
+  monday: string
+  today: string
+  onAdd?: (day: string) => void
+}) {
   const days = weekDays(monday)
+  // A row's ⋯. The workout stays set while the sheet closes, so it can animate out.
+  const [menu, setMenu] = useState<{ w: WorkoutListItem; open: boolean } | null>(null)
+  const openMenu = (w: WorkoutListItem) => setMenu({ w, open: true })
   const calendar = useCalendar(monday, days[6], owner)
   const current = useWorkoutList('current', owner)
   const reschedule = useReschedule(owner)
@@ -227,19 +244,28 @@ function WeekView({ owner, monday, today, onAdd }: { owner: string; monday: stri
       {earlier.length > 0 && (
         <Group label="Earlier">
           {earlier.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} showDate onMove={moveToToday} />
+            <PlanRow key={w.id} w={w} today={today} showDate onMove={moveToToday} onMenu={openMenu} />
           ))}
         </Group>
       )}
       {days.map((day) => (
-        <DaySection key={day} day={day} today={today} items={placed?.get(day) ?? null} onAdd={onAdd} onMove={moveToToday} />
+        <DaySection key={day} day={day} today={today} items={placed?.get(day) ?? null} onAdd={onAdd} onMove={moveToToday} onMenu={openMenu} />
       ))}
       {unscheduled.length > 0 && (
         <Group label="Unscheduled">
           {unscheduled.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} />
+            <PlanRow key={w.id} w={w} today={today} onMenu={openMenu} />
           ))}
         </Group>
+      )}
+      {menu && (
+        <PlanRowSheet
+          key={menu.w.id}
+          workout={menu.w}
+          open={menu.open}
+          onOpenChange={(open) => setMenu((m) => m && { ...m, open })}
+          clientName={ownerName}
+        />
       )}
     </div>
   )
@@ -288,12 +314,14 @@ function DaySection({
   items,
   onAdd,
   onMove,
+  onMenu,
 }: {
   day: string
   today: string
   items: WorkoutListItem[] | null
   onAdd?: (day: string) => void
   onMove?: (w: WorkoutListItem) => void
+  onMenu?: (w: WorkoutListItem) => void
 }) {
   const isToday = day === today
   return (
@@ -310,7 +338,7 @@ function DaySection({
       {!!items?.length && (
         <ListGroup className="mt-1">
           {items.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} onMove={onMove} />
+            <PlanRow key={w.id} w={w} today={today} onMove={onMove} onMenu={onMenu} />
           ))}
         </ListGroup>
       )}
@@ -327,9 +355,23 @@ function Group({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function PlanRow({ w, today, showDate, onMove }: { w: WorkoutListItem; today: string; showDate?: boolean; onMove?: (w: WorkoutListItem) => void }) {
+function PlanRow({
+  w,
+  today,
+  showDate,
+  onMove,
+  onMenu,
+}: {
+  w: WorkoutListItem
+  today: string
+  showDate?: boolean
+  onMove?: (w: WorkoutListItem) => void
+  onMenu?: (w: WorkoutListItem) => void
+}) {
   const uid = useUserId()
   const missed = isMissed(w, today)
+  // Your own workouts, or one you assigned that hasn't been started: the same as the editor allows.
+  const canChange = w.owner_id === uid || (w.assigned_by === uid && w.status === 'planned')
   const exercises = w.workout_blocks.filter((b) => b.type === 'exercise').length
   const origin = w.assigned_by ? (w.assigned_by === uid ? 'Assigned' : `From ${w.coach?.display_name || 'your coach'}`) : null
   const sub = [showDate && w.scheduled_for ? longDay(w.scheduled_for) : null, origin, w.subtitle, exercises ? plural(exercises, 'exercise') : null]
@@ -358,10 +400,18 @@ function PlanRow({ w, today, showDate, onMove }: { w: WorkoutListItem; today: st
         <button
           type="button"
           onClick={() => onMove(w)}
-          className="glass-control mr-3 h-8 shrink-0 select-none rounded-full px-3 text-footnote font-semibold text-accent-text active:scale-[0.96]"
+          className={cn(
+            'glass-control h-8 shrink-0 select-none rounded-full px-3 text-footnote font-semibold text-accent-text active:scale-[0.96]',
+            onMenu && canChange ? 'mr-0.5' : 'mr-3',
+          )}
         >
           Move to today
         </button>
+      )}
+      {onMenu && canChange && (
+        <IconButton size="sm" aria-label={`Actions for ${w.title || 'untitled workout'}`} onClick={() => onMenu(w)} className="mr-1.5 shrink-0 text-faint">
+          <Ellipsis className="size-[18px]" />
+        </IconButton>
       )}
     </div>
   )

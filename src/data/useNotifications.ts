@@ -16,6 +16,8 @@ export const DEFAULT_PREFS: Editable = {
   coach_updates: true,
   comments: true,
   client_activity: true,
+  missed_workouts: true,
+  planning_reminders: true,
 }
 
 /** Your notification settings, the same on every device. Defaults until you change one. */

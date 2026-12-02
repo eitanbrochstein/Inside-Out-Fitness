@@ -1,17 +1,31 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowUpDown, Check, Copy, Dumbbell, Link2, ListPlus, Repeat, Scale, Timer, Trash2, Unlink2 } from 'lucide-react'
+import { ArrowUpDown, Check, Columns3, Copy, Dumbbell, Link2, ListPlus, Scale, Trash2, Unlink2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { BlockWithSets } from '@/data/types'
 import { allSets, duplicateOf } from '@/data/useWorkout'
-import { groupOf, MEASURE_NAME, MEASURES, measureOf, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
+import {
+  columnsOf,
+  DISTANCE_NAME,
+  groupOf,
+  MEASURE_NAME,
+  MEASURES,
+  orderWithAfter,
+  supersetOf,
+  withSettings,
+  type DistanceUnit,
+  type Measure,
+  type SettingsPatch,
+} from '@/lib/blocks'
 import { todayISO } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { success } from '@/lib/haptics'
-import { freezeSet } from '@/lib/load'
+import { freezeSet, isPercentSet } from '@/lib/load'
 import { sessionRecords } from '@/lib/session'
 import { Button } from '@/ui/Button'
 import { ProgressRing } from '@/ui/charts/ProgressRing'
 import { DatePill } from '@/ui/DatePill'
+import { SegmentedControl } from '@/ui/SegmentedControl'
+import { Switch } from '@/ui/Switch'
 import { TimePill } from '@/ui/TimePill'
 import { spring } from '@/ui/motion'
 import { Sheet, SheetAction } from '@/ui/Sheet'
@@ -33,7 +47,7 @@ export function BlockActionsSheet({
   onReorder: () => void
   onChangeExercise: (block: BlockWithSets) => void
 }) {
-  const { actions, deleteBlockWithUndo, doc, addPaired, openMeasureSheet } = useWorkoutPage()
+  const { actions, deleteBlockWithUndo, doc, addPaired, openColumnsSheet } = useWorkoutPage()
   if (!block) return null
   const close = () => onOpenChange(false)
   const isTM = block.max_kind === 'training_max'
@@ -105,8 +119,8 @@ export function BlockActionsSheet({
             >
               Change exercise
             </SheetAction>
-            <SheetAction icon={<Timer />} onClick={() => later(() => openMeasureSheet(block))}>
-              Reps or time…
+            <SheetAction icon={<Columns3 />} onClick={() => later(() => openColumnsSheet(block))}>
+              Columns…
             </SheetAction>
             <SheetAction icon={<ListPlus />} onClick={() => later(() => addPaired(block))}>
               {members ? 'Add exercise to superset' : 'Add paired exercise'}
@@ -235,29 +249,91 @@ export function FinishSheet({ open, onOpenChange }: { open: boolean; onOpenChang
   )
 }
 
-/** Whether an exercise's sets count reps, or time in seconds or minutes. */
-export function MeasureSheet({ block, open, onOpenChange }: { block: BlockWithSets | null; open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * Which columns an exercise's sets show: reps or time, the % of max (off for accessories), and the
+ * optional tempo, time and distance. Turning a column off hides it; what was typed in it is kept.
+ */
+export function ColumnsSheet({ block, open, onOpenChange }: { block: BlockWithSets | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { actions } = useWorkoutPage()
   if (!block) return null
-  const current = measureOf(block)
+  const c = columnsOf(block)
+  const change = (patch: SettingsPatch) => actions.updateBlock.mutate({ id: block.id, patch: { settings: withSettings(block, patch) } })
+  const maxName = block.max_kind === 'training_max' ? 'training max' : '1RM'
+  const hasPercent = block.workout_sets.some(isPercentSet)
+
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title="Count sets in" description={`${blockLabel(block)}. Time suits holds, carries and cardio.`}>
-      <div className="flex flex-col pb-2">
-        {MEASURES.map((m) => (
-          <SheetAction
-            key={m}
-            icon={m === 'reps' ? <Repeat /> : <Timer />}
-            onClick={() => {
-              if (m !== current) actions.updateBlock.mutate({ id: block.id, patch: { settings: withSettings(block, { measure: m }) } })
-              onOpenChange(false)
-            }}
-          >
-            <span className="flex-1">{MEASURE_NAME[m]}</span>
-            {m === current && <Check aria-label="Current" className="size-5 text-accent" strokeWidth={2.6} />}
-          </SheetAction>
-        ))}
+    <Sheet open={open} onOpenChange={onOpenChange} title="Columns" description={blockLabel(block)}>
+      <div className="flex flex-col divide-y divide-border pb-3">
+        <ColumnChoice label="Count sets in" hint="Time suits holds, carries and cardio.">
+          <SegmentedControl<Measure>
+            aria-label="Count sets in"
+            value={c.measure}
+            // Counting time makes the extra time column the main one.
+            onChange={(measure) => change(measure === 'reps' ? { measure } : { measure, time: null })}
+            options={MEASURES.map((m) => ({ value: m, label: MEASURE_NAME[m] }))}
+          />
+        </ColumnChoice>
+        <ColumnToggle
+          label={`% of ${maxName}`}
+          hint={
+            !c.percent && hasPercent
+              ? 'Hidden. Sets planned as a percentage keep it until you type a load.'
+              : 'Turn off for accessories you load by weight or by feel.'
+          }
+          checked={c.percent}
+          onChange={(on) => change({ percent: on })}
+        />
+        <ColumnToggle label="Tempo" hint="A tempo for each set, like 3010 or 31X1." checked={c.tempo} onChange={(on) => change({ tempo: on })} />
+        {c.measure === 'reps' && (
+          <ColumnChoice label="Time" hint="Beside the reps: a hold, a time cap, a rest.">
+            <SegmentedControl<'off' | 'sec' | 'min'>
+              aria-label="Time column"
+              value={c.time ?? 'off'}
+              onChange={(v) => change({ time: v === 'off' ? null : v })}
+              options={[
+                { value: 'off', label: 'Off' },
+                { value: 'sec', label: 'Seconds' },
+                { value: 'min', label: 'Minutes' },
+              ]}
+            />
+          </ColumnChoice>
+        )}
+        <ColumnChoice label="Distance" hint="Sleds, sprints, carries, runs. Planned, then logged in Train.">
+          <SegmentedControl<'off' | DistanceUnit>
+            aria-label="Distance column"
+            value={c.distance ?? 'off'}
+            onChange={(v) => change({ distance: v === 'off' ? null : v })}
+            options={[
+              { value: 'off', label: 'Off' },
+              { value: 'm', label: DISTANCE_NAME.m },
+              { value: 'yd', label: DISTANCE_NAME.yd },
+            ]}
+          />
+        </ColumnChoice>
       </div>
     </Sheet>
+  )
+}
+
+function ColumnToggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <div className="flex items-center gap-4 py-3.5">
+      <div className="min-w-0 flex-1">
+        <div className="text-callout font-semibold">{label}</div>
+        <div className="mt-0.5 text-footnote text-muted">{hint}</div>
+      </div>
+      <Switch label={label} checked={checked} onChange={onChange} />
+    </div>
+  )
+}
+
+function ColumnChoice({ label, hint, children }: { label: string; hint: string; children: ReactNode }) {
+  return (
+    <div className="py-3.5">
+      <div className="text-callout font-semibold">{label}</div>
+      <div className="mt-0.5 mb-2.5 text-footnote text-muted">{hint}</div>
+      {children}
+    </div>
   )
 }
 

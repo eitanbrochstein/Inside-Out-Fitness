@@ -1,4 +1,4 @@
-import { Bookmark, Calendar, ClipboardList, Clock, Ellipsis, NotebookPen, Plus, StickyNote, X } from 'lucide-react'
+import { Bookmark, Calendar, ChevronDown, ClipboardList, Clock, Ellipsis, Metronome, NotebookPen, Plus, StickyNote, X } from 'lucide-react'
 import { B, Bullets, Detail, K, M, Note, See, Shot, Tip, Ui } from '../kit'
 import type { Topic } from '../types'
 
@@ -6,7 +6,7 @@ export const buildingAWorkout: Topic = {
   id: 'building-a-workout',
   group: 'training',
   title: 'Building a workout',
-  summary: 'Write a workout page: exercises, sets, percentages, notes, supersets and timed sets.',
+  summary: 'Write a workout page: exercises, sets, percentages, notes, supersets, timed sets and extra columns.',
   tile: 'Exercises and sets',
   icon: NotebookPen,
   sections: [
@@ -146,15 +146,52 @@ export const buildingAWorkout: Topic = {
       ),
     },
     {
+      id: 'columns',
+      title: 'Columns: tempo, time, distance and % 1RM',
+      keywords: 'columns tempo distance meters yards time seconds minutes hide percent 1rm accessory sled sprint carry hold',
+      body: (
+        <>
+          <p>
+            Each exercise picks its own columns. Tap the <Ui icon={ChevronDown}>Reps</Ui> column heading (or{' '}
+            <Ui icon={Ellipsis} label="Exercise actions" /> › <B>Columns…</B>) to open them:
+          </p>
+          <Bullets>
+            <li>
+              <B>Count sets in</B>: <B>Reps</B>, <B>Seconds</B> or <B>Minutes</B>. Time suits planks, holds and cardio.
+            </li>
+            <li>
+              <B>% of 1RM</B>: switch it off for accessories you load by weight or by feel. The column goes, and so does the{' '}
+              <B>Set 1RM</B> line above the sets. Sets already planned as a percentage keep it until you type a load.
+            </li>
+            <li>
+              <B>Tempo</B>: a tempo for each set, typed as you like, such as 3010 or 31X1. In Train it shows under the set's target with a{' '}
+              <Ui icon={Metronome} label="Tempo" />.
+            </li>
+            <li>
+              <B>Time</B>: seconds or minutes beside the reps, for a hold, a time cap or a rest.
+            </li>
+            <li>
+              <B>Distance</B>: in <B>Meters</B> or <B>Yards</B>, for sleds, sprints, carries and runs. A distance with no reps reads "4 × 40
+              yd" on the closed exercise.
+            </li>
+          </Bullets>
+          <Note>
+            Time and distance are logged in Train like weight and reps. Turning a column off only hides it: what was typed in it is kept, and
+            comes back if you turn it on again. Columns come along when a workout is saved, repeated, assigned or put in a program.
+          </Note>
+        </>
+      ),
+    },
+    {
       id: 'block-menu',
       title: 'Exercise menu, supersets and timed sets',
-      keywords: 'superset pair duplicate reorder change exercise reps or time seconds minutes training max delete block',
+      keywords: 'superset pair duplicate reorder change exercise reps or time seconds minutes columns training max delete block',
       body: (
         <>
           <p>
             Open an exercise in Edit and tap its <Ui icon={Ellipsis} label="Exercise actions" /> for more:
           </p>
-          <Detail name="block-actions" alt="The exercise menu: Duplicate, Reorder blocks, Change exercise, Reps or time, Add paired exercise and more" />
+          <Detail name="block-actions" alt="The exercise menu: Duplicate, Reorder blocks, Change exercise, Columns, Add paired exercise and more" />
           <Bullets>
             <li>
               <B>Duplicate</B> copies the block, sets and all. <B>Reorder blocks</B> lets you drag blocks into a new order, then tap{' '}
@@ -164,8 +201,11 @@ export const buildingAWorkout: Topic = {
               <B>Change exercise</B> swaps the exercise and keeps the sets.
             </li>
             <li>
-              <B>Reps or time…</B> counts the sets in <B>Reps</B>, <B>Seconds</B> or <B>Minutes</B>, for planks, carries and the like. Tapping
-              the <B>Reps ▾</B> column heading does the same.
+              <B>Columns…</B> counts the sets in <B>Reps</B>, <B>Seconds</B> or <B>Minutes</B>, and adds or hides the optional columns.
+              Tapping the <B>Reps ▾</B> column heading does the same.{' '}
+              <See topic="building-a-workout" section="columns">
+                Columns
+              </See>
             </li>
             <li>
               <B>Add paired exercise</B> or <B>Pair with next exercise</B> makes a <B>superset</B>: exercises done one set of each, then

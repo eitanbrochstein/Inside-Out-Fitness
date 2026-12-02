@@ -66,10 +66,13 @@ export function newSetRow(fields: Pick<WorkoutSet, 'block_id' | 'owner_id' | 'po
     target_seconds: null,
     target_percent: null,
     target_weight_kg: null,
+    target_tempo: null,
+    target_distance_m: null,
     basis_max_kg: null,
     prescribed_load_kg: null,
     actual_reps: null,
     actual_seconds: null,
+    actual_distance_m: null,
     actual_weight_kg: null,
     completed_at: null,
     created_at: now(),
@@ -84,6 +87,8 @@ export const copyPlan = (s: WorkoutSet) => ({
   target_seconds: s.target_seconds,
   target_percent: s.target_percent,
   target_weight_kg: s.target_weight_kg,
+  target_tempo: s.target_tempo,
+  target_distance_m: s.target_distance_m,
 })
 
 // owner_id is sent but the database always re-derives it from the parent row.

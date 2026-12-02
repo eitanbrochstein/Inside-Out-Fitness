@@ -1,5 +1,5 @@
 // One-line summaries shown on collapsed exercise cards.
-import type { Measure } from './blocks'
+import { formatDistance, type DistanceUnit, type Measure } from './blocks'
 import { formatNumber, formatWeight, isPercentSet, toDisplay, type LoadContext, type SetPlan } from './load'
 import { formatSetTime, plural } from './format'
 import { topSet } from './progress'
@@ -11,6 +11,8 @@ export interface SummarySet extends SetPlan {
   completed_at: string | null
   target_seconds?: number | null
   actual_seconds?: number | null
+  target_distance_m?: number | null
+  actual_distance_m?: number | null
 }
 
 export type SummaryMode = 'edit' | 'train' | 'done'
@@ -22,8 +24,10 @@ export function exerciseSummary(args: {
   lastPerformedKg?: number | null
   /** How the sets are counted: reps (the default) or time. */
   measure?: Measure
+  /** The distance column's unit, when the exercise shows one. */
+  distance?: DistanceUnit | null
 }): string {
-  const { sets, mode, ctx, lastPerformedKg, measure = 'reps' } = args
+  const { sets, mode, ctx, lastPerformedKg, measure = 'reps', distance = null } = args
   const timed = measure !== 'reps'
   const n = sets.length
   if (n === 0) return 'No sets yet'
@@ -38,6 +42,12 @@ export function exerciseSummary(args: {
       const time = formatSetTime(best.actual_seconds)
       return `${plural(done.length, 'set')} · best ${best.actual_weight_kg == null ? time : `${formatWeight(best.actual_weight_kg, ctx.unit)} × ${time}`}`
     }
+    // Distance without reps (sleds, sprints, carries): the longest, and its load when it had one.
+    if (distance && done.some((s) => s.actual_distance_m != null) && done.every((s) => !s.actual_reps)) {
+      const best = done.reduce<SummarySet | null>((a, s) => ((s.actual_distance_m ?? -1) > (a?.actual_distance_m ?? -1) ? s : a), null)!
+      const far = formatDistance(best.actual_distance_m!, distance)
+      return `${plural(done.length, 'set')} · best ${best.actual_weight_kg == null ? far : `${formatWeight(best.actual_weight_kg, ctx.unit)} × ${far}`}`
+    }
     const top = topSet(done.map((s) => ({ weightKg: s.actual_weight_kg, reps: s.actual_reps ?? 0 })))
     if (!top) return 'Not logged'
     const load = top.weightKg == null ? 'bodyweight' : formatWeight(top.weightKg, ctx.unit)
@@ -47,7 +57,14 @@ export function exerciseSummary(args: {
   const target = (s: SummarySet) => (timed ? (s.target_seconds ?? null) : s.target_reps)
   const first = target(sets[0])
   const same = first != null && sets.every((s) => target(s) === first)
-  const head = same ? `${n} × ${timed ? formatSetTime(first) : first}` : plural(n, 'set')
+  let head = same ? `${n} × ${timed ? formatSetTime(first) : first}` : plural(n, 'set')
+  if (distance) {
+    // The same distance every set reads "4 × 20 yd", or joins the reps: "3 × 5 · 20 m".
+    const d = sets[0].target_distance_m ?? null
+    if (d != null && sets.every((s) => (s.target_distance_m ?? null) === d)) {
+      head = sets.every((s) => target(s) == null) ? `${n} × ${formatDistance(d, distance)}` : `${head} · ${formatDistance(d, distance)}`
+    }
+  }
 
   const percents = sets.filter(isPercentSet).map((s) => s.target_percent!)
   const weights = sets.filter((s) => !isPercentSet(s) && s.target_weight_kg != null).map((s) => toDisplay(s.target_weight_kg!, ctx.unit))

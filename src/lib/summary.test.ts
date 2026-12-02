@@ -83,4 +83,24 @@ describe('exerciseSummary', () => {
     expect(exerciseSummary({ sets: [], mode: 'edit', ctx })).toBe('No sets yet')
     expect(exerciseSummary({ sets: [set({ target_reps: 5 })], mode: 'done', ctx })).toBe('Not logged')
   })
+
+  it('reads distance without reps as the distance', () => {
+    const sled = Array.from({ length: 4 }, () => set({ target_distance_m: 36.576, target_weight_kg: lb(90) }))
+    expect(exerciseSummary({ sets: sled, mode: 'edit', ctx, distance: 'yd' })).toBe('4 × 40 yd · 90 lb')
+    const strides = Array.from({ length: 3 }, () => set({ target_reps: 2, target_distance_m: 20 }))
+    expect(exerciseSummary({ sets: strides, mode: 'edit', ctx, distance: 'm' })).toBe('3 × 2 · 20 m')
+    // Without the column, distances don't show.
+    expect(exerciseSummary({ sets: sled, mode: 'edit', ctx })).toBe('4 sets · 90 lb')
+  })
+
+  it('sums up logged distance by the longest', () => {
+    const done = [
+      set({ target_distance_m: 20, actual_distance_m: 20, actual_weight_kg: lb(90), completed_at: 'x' }),
+      set({ target_distance_m: 20, actual_distance_m: 25, actual_weight_kg: lb(90), completed_at: 'x' }),
+    ]
+    expect(exerciseSummary({ sets: done, mode: 'done', ctx, distance: 'm' })).toBe('2 sets · best 90 lb × 25 m')
+    // Logged reps win: a distance column beside reps doesn't change the top set.
+    const withReps = [set({ actual_reps: 5, actual_weight_kg: lb(135), actual_distance_m: 10, completed_at: 'x' })]
+    expect(exerciseSummary({ sets: withReps, mode: 'done', ctx, distance: 'm' })).toBe('1 set · top 135 lb × 5')
+  })
 })

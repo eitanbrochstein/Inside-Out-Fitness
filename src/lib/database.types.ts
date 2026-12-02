@@ -91,14 +91,14 @@ isOneToOne: false
                   ]
                 },"notification_prefs": {
                   Row: {
-                    "client_activity": boolean,"coach_updates": boolean,"comments": boolean,"created_at": string,"day_reminder_time": string | null,"nudge_after_days": number | null,"reminder_lead_min": number,"reminders": boolean,"timezone": string,"updated_at": string,"user_id": string
+                    "client_activity": boolean,"coach_updates": boolean,"comments": boolean,"created_at": string,"day_reminder_time": string | null,"missed_workouts": boolean,"nudge_after_days": number | null,"planning_reminders": boolean,"reminder_lead_min": number,"reminders": boolean,"timezone": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "client_activity"?: boolean,"coach_updates"?: boolean,"comments"?: boolean,"created_at"?: string,"day_reminder_time"?: string | null,"nudge_after_days"?: number | null,"reminder_lead_min"?: number,"reminders"?: boolean,"timezone"?: string,"updated_at"?: string,"user_id"?: string
+                    "client_activity"?: boolean,"coach_updates"?: boolean,"comments"?: boolean,"created_at"?: string,"day_reminder_time"?: string | null,"missed_workouts"?: boolean,"nudge_after_days"?: number | null,"planning_reminders"?: boolean,"reminder_lead_min"?: number,"reminders"?: boolean,"timezone"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "client_activity"?: boolean,"coach_updates"?: boolean,"comments"?: boolean,"created_at"?: string,"day_reminder_time"?: string | null,"nudge_after_days"?: number | null,"reminder_lead_min"?: number,"reminders"?: boolean,"timezone"?: string,"updated_at"?: string,"user_id"?: string
+                    "client_activity"?: boolean,"coach_updates"?: boolean,"comments"?: boolean,"created_at"?: string,"day_reminder_time"?: string | null,"missed_workouts"?: boolean,"nudge_after_days"?: number | null,"planning_reminders"?: boolean,"reminder_lead_min"?: number,"reminders"?: boolean,"timezone"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -283,14 +283,14 @@ isOneToOne: false
                   ]
                 },"workout_sets": {
                   Row: {
-                    "actual_reps": number | null,"actual_seconds": number | null,"actual_weight_kg": number | null,"basis_max_kg": number | null,"block_id": string,"completed_at": string | null,"created_at": string,"id": string,"owner_id": string,"position": number,"prescribed_load_kg": number | null,"target_percent": number | null,"target_reps": number | null,"target_seconds": number | null,"target_weight_kg": number | null,"updated_at": string
+                    "actual_distance_m": number | null,"actual_reps": number | null,"actual_seconds": number | null,"actual_weight_kg": number | null,"basis_max_kg": number | null,"block_id": string,"completed_at": string | null,"created_at": string,"id": string,"owner_id": string,"position": number,"prescribed_load_kg": number | null,"target_distance_m": number | null,"target_percent": number | null,"target_reps": number | null,"target_seconds": number | null,"target_tempo": string | null,"target_weight_kg": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id": string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id": string,"position"?: number,"prescribed_load_kg"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string
+                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id": string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id": string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id"?: string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id"?: string,"position"?: number,"prescribed_load_kg"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_weight_kg"?: number | null,"updated_at"?: string
+                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id"?: string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id"?: string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -442,6 +442,9 @@ isOneToOne: false
 "is_coach_of":
 { Args: { "p_client": string }; Returns: boolean
                            },
+"monday_of":
+{ Args: { "p_day": string }; Returns: string
+                           },
 "my_client_ids":
 { Args: Record<PropertyKey, never>; Returns: string[]
                            },
@@ -464,6 +467,9 @@ isOneToOne: false
                            },
 "program_insert_week":
 { Args: { "p_at": number,"p_copy_from"?: number,"p_program": string }; Returns: undefined
+                           },
+"queue_coach_alerts":
+{ Args: { "p_now"?: string }; Returns: undefined
                            },
 "queue_due_reminders":
 { Args: { "p_now"?: string }; Returns: undefined

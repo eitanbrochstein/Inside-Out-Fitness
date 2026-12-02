@@ -2,7 +2,7 @@ import { Check, ChevronRight, Ellipsis, StickyNote } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { Link } from 'react-router'
 import { MAX_LABEL, type BlockWithSets, type ExerciseStats, type MaxKind } from '@/data/types'
-import { measureOf } from '@/lib/blocks'
+import { columnsOf } from '@/lib/blocks'
 import { formatSetTime } from '@/lib/format'
 import { formatWeight, isPercentSet, type Unit } from '@/lib/load'
 import { exerciseSummary } from '@/lib/summary'
@@ -14,13 +14,15 @@ import { loadContextFor, useWorkoutPage } from './context'
 import { NoteCallout, NoteField } from './Note'
 import { SetTable } from './SetTable'
 
+// A set logged without reps (a sled push by distance, say) is just its load.
 const topSetLabel = (kg: number | null, reps: number | null, unit: Unit) =>
-  kg == null ? `${reps ?? 0} reps` : `${formatWeight(kg, unit)} × ${reps ?? 0}`
+  kg == null ? `${reps ?? 0} reps` : reps ? `${formatWeight(kg, unit)} × ${reps}` : formatWeight(kg, unit)
 
 /** An exercise and its sets. `embedded` sits inside a superset's card, tagged A1, A2… */
 export function ExerciseBlock({ block, embedded, tag }: { block: BlockWithSets; embedded?: boolean; tag?: string }) {
   const page = useWorkoutPage()
-  const measure = measureOf(block)
+  const columns = columnsOf(block)
+  const { measure } = columns
   const open = page.expanded.has(block.id)
   const ctx = loadContextFor(page, block)
   const stats = block.exercise_id ? page.stats.get(block.exercise_id) : undefined
@@ -32,7 +34,8 @@ export function ExerciseBlock({ block, embedded, tag }: { block: BlockWithSets; 
   const max = page.isTemplate ? null : page.maxes.get(block.exercise_id, block.max_kind)
   const shownMaxKg = frozenBasis ?? max?.value_kg ?? null
   const hasPercent = sets.some(isPercentSet)
-  const showMax = !page.isTemplate && (shownMaxKg != null || hasPercent)
+  // An accessory with its % column off doesn't ask for a max, unless a set still uses one.
+  const showMax = !page.isTemplate && (hasPercent || (columns.percent && shownMaxKg != null))
   const perHand = block.exercise?.load_basis === 'per_hand'
 
   const summary = exerciseSummary({
@@ -41,6 +44,7 @@ export function ExerciseBlock({ block, embedded, tag }: { block: BlockWithSets; 
     ctx,
     lastPerformedKg: page.isTemplate ? null : (stats?.last_weight_kg ?? null),
     measure,
+    distance: columns.distance,
   })
   // A timed exercise's history is its times; with none logged yet there's nothing to show.
   const showStats = !!stats && (measure === 'reps' || stats.last_seconds != null)
