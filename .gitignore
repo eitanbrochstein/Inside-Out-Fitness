@@ -28,3 +28,4 @@ supabase/.temp
 
 # Apple push keys (APNs .p8): secrets, never committed
 *.p8
+ADD.txt

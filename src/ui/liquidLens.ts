@@ -1,10 +1,10 @@
-/** Where one tab sits along the bar, in px from the row's left edge. */
+/** Where one option sits along its row, in px from the row's left edge. */
 export interface Slot {
   left: number
   width: number
 }
 
-/** The tab whose centre is closest to `x` (a point along the row), or -1 when there are none. */
+/** The option whose centre is closest to `x` (a point along the row), or -1 when there are none. */
 export function nearestSlot(x: number, slots: readonly Slot[]): number {
   let best = -1
   let bestDistance = Infinity

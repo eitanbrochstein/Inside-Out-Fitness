@@ -27,7 +27,7 @@ export function success() {
   }
 }
 
-/* Selection ticks for a finger sliding across choices (the tab bar's lens). Native only: a browser
+/* Selection ticks for a finger sliding across choices (the liquid-glass lens). Native only: a browser
    buzz on every step would be too much. */
 export function selectionStart() {
   if (isNative) Haptics.selectionStart().catch(() => {})

@@ -156,7 +156,8 @@ export function SettingsPage() {
       <YourCoaches />
 
       <SectionLabel className="mt-7 mb-2 px-1">About</SectionLabel>
-      <Card className="overflow-hidden">
+      <Card className="divide-y divide-border overflow-hidden">
+        <ListRow to="/help" title="How to use" trailing="chevron" />
         <ListRow to="/privacy" title="Privacy policy" trailing="chevron" />
       </Card>
 

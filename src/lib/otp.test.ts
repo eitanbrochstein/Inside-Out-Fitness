@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { authErrorMessage, cleanCode, isReviewEmail } from './otp'
+import { authErrorMessage, cleanCode, isReviewEmail, localMailUrl } from './otp'
 
 test('isReviewEmail matches only the configured review address', () => {
   expect(isReviewEmail('review@example.com', 'review@example.com')).toBe(true)
@@ -29,6 +29,24 @@ test('authErrorMessage words known codes plainly', () => {
   expect(authErrorMessage({ message: 'Token has expired or is invalid', code: 'otp_expired', status: 403 })).toMatch(/wrong or has expired/)
   expect(authErrorMessage({ message: 'Signups not allowed for otp', code: 'otp_disabled', status: 422 })).toMatch(/No account uses that email/)
   expect(authErrorMessage({ message: 'email rate limit exceeded', code: 'over_email_send_rate_limit', status: 429 })).toMatch(/Too many codes/)
+  expect(
+    authErrorMessage({
+      message: 'Email address "someone@yahoo.com" cannot be used as it is not authorized',
+      code: 'email_address_not_authorized',
+      status: 400,
+    }),
+  ).toMatch(/can't email a code to that address/)
+})
+
+test('localMailUrl points at Mailpit only for a local stack in development', () => {
+  expect(localMailUrl('http://127.0.0.1:54321', true)).toBe('http://127.0.0.1:54324')
+  expect(localMailUrl('http://localhost:54321', true)).toBe('http://localhost:54324')
+  // A phone on the same Wi-Fi reaches the Mac by its LAN address.
+  expect(localMailUrl('http://192.168.1.20:54321', true)).toBe('http://192.168.1.20:54324')
+  expect(localMailUrl('https://abc.supabase.co', true)).toBeNull()
+  expect(localMailUrl('http://127.0.0.1:54321', false)).toBeNull()
+  expect(localMailUrl('', true)).toBeNull()
+  expect(localMailUrl('not a url', true)).toBeNull()
 })
 
 test('authErrorMessage explains a request that never arrived', () => {

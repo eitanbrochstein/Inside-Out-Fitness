@@ -1,0 +1,223 @@
+import { Bookmark, Calendar, ClipboardList, Clock, Ellipsis, NotebookPen, Plus, StickyNote, X } from 'lucide-react'
+import { B, Bullets, Detail, K, M, Note, See, Shot, Tip, Ui } from '../kit'
+import type { Topic } from '../types'
+
+export const buildingAWorkout: Topic = {
+  id: 'building-a-workout',
+  group: 'training',
+  title: 'Building a workout',
+  summary: 'Write a workout page: exercises, sets, percentages, notes, supersets and timed sets.',
+  tile: 'Exercises and sets',
+  icon: NotebookPen,
+  sections: [
+    {
+      id: 'start',
+      title: 'Starting a workout',
+      keywords: 'new create add blank saved plan',
+      body: (
+        <>
+          <p>
+            Tap <Ui icon={Plus} label="New workout" /> on Home or on the Workouts tab. If you have saved workouts, a sheet asks where to
+            start:
+          </p>
+          <Shot name="new-workout-sheet" alt="The New workout sheet with Blank workout and a list of saved workouts" />
+          <Bullets>
+            <li>
+              <Ui icon={Plus}>Blank workout</Ui> opens an empty page.
+            </li>
+            <li>
+              Pick one of your <B>Saved workouts</B> to start from a copy of it.{' '}
+              <See topic="saved-and-programs" section="saving">
+                Saved workouts
+              </See>
+            </li>
+          </Bullets>
+          <p>
+            To put a workout on a particular day, use the <Ui icon={Plus} label="Add" /> next to that day on the{' '}
+            <See topic="planning" section="adding">
+              plan
+            </See>{' '}
+            instead.
+          </p>
+          <Note>A brand-new page you leave without adding anything is thrown away, so you don't collect empty workouts.</Note>
+        </>
+      ),
+    },
+    {
+      id: 'the-page',
+      title: 'The workout page',
+      keywords: 'title subtitle date time note edit train mode header',
+      body: (
+        <>
+          <Shot
+            name="workout-edit"
+            alt="A planned workout in Edit mode with a warm-up block and Bench Press"
+            caption={<><K n={1}>Title</K>, <K n={2}>Edit or Train</K>, <K n={3}>the page's menu</K>, <K n={4}>an exercise</K></>}
+          />
+          <Bullets>
+            <li>
+              <M n={1} /> Tap the title or the line under it to rename the workout or add a subtitle (a block name, a week number).
+            </li>
+            <li>
+              <Ui icon={Calendar}>Today</Ui> is the workout's date: tap it to move the workout to another day.{' '}
+              <Ui icon={Clock}>Add time</Ui> gives it a time of day, which is what{' '}
+              <See topic="notifications" section="reminders">
+                reminders
+              </See>{' '}
+              go by. The <Ui icon={X} label="Clear" /> on a pill clears it.
+            </li>
+            <li>
+              <M n={2} /> <Ui>Edit</Ui> is for writing the plan; <Ui>Train</Ui> is for logging it.{' '}
+              <See topic="train-mode">Training and logging</See>
+            </li>
+            <li>
+              <M n={3} /> <Ui icon={Ellipsis} label="More actions" /> holds the page's actions.{' '}
+              <See topic="building-a-workout" section="page-menu">
+                The page's menu
+              </See>
+            </li>
+            <li>
+              The <B>Workout note</B> at the top is for the session as a whole: its focus, the warm-up, reminders to yourself.
+            </li>
+          </Bullets>
+          <Tip>
+            <Ui>Start workout</Ui> on Home opens the page in <B>Edit</B>, so you can look over the plan first. Switch to <B>Train</B> when
+            you're ready to lift.
+          </Tip>
+        </>
+      ),
+    },
+    {
+      id: 'blocks',
+      title: 'Text blocks and exercise blocks',
+      keywords: 'add exercise block text block warm-up heading picker search create custom',
+      body: (
+        <>
+          <p>
+            A workout is a list of blocks. The bar at the bottom of the page adds them: <Ui icon={Plus}>Text Block</Ui> and{' '}
+            <Ui icon={Plus}>Exercise Block</Ui>.
+          </p>
+          <Bullets>
+            <li>
+              A <B>text block</B> has a title and a body: a warm-up, cues, a finisher, anything. A title with no body works as a heading, such
+              as "Strength" above the main lifts.
+            </li>
+            <li>
+              An <B>exercise block</B> opens <B>Add exercise</B>. Search, or browse <B>Your exercises</B> and the categories. If what you type
+              isn't there, <Ui>Create "…"</Ui> adds it as your own exercise.
+            </li>
+            <li>Tap an exercise's name to open or close it. A closed exercise shows a summary of its sets.</li>
+            <li>
+              A closed exercise with a note shows a <Ui icon={StickyNote} label="Has a note" /> icon.
+            </li>
+          </Bullets>
+        </>
+      ),
+    },
+    {
+      id: 'sets',
+      title: 'Planning sets',
+      keywords: 'reps percent 1rm load weight add set remove set note last best',
+      body: (
+        <>
+          <Detail
+            name="set-grid-edit"
+            alt="Bench Press open in Edit mode with three sets planned at 60, 75 and 85 percent"
+            caption="Each row is a set: reps, a percentage of your max, and the load it works out to."
+          />
+          <Bullets>
+            <li>
+              <B>Stored 1RM</B> is the max the percentages use. Tap it to change it, or tap <Ui>Set 1RM</Ui> if there isn't one yet.
+            </li>
+            <li>
+              <B>Last</B> and <B>Best</B> show your most recent and best sets of this exercise. Tap them to open the exercise's page.
+            </li>
+            <li>The note field is for this exercise only: form cues, tempo, a reminder.</li>
+            <li>
+              In each set, fill in <B>Reps</B> and either a <B>% 1RM</B> (the load is worked out and rounded to your plates) or a load you
+              type yourself.{' '}
+              <See topic="percentages-and-loads">Percentages and loads</See>
+            </li>
+            <li>
+              <Ui>Add Set</Ui> adds a set with the same plan as the last one. <Ui icon={X} label="Remove set" /> removes a set, with Undo.
+            </li>
+          </Bullets>
+        </>
+      ),
+    },
+    {
+      id: 'block-menu',
+      title: 'Exercise menu, supersets and timed sets',
+      keywords: 'superset pair duplicate reorder change exercise reps or time seconds minutes training max delete block',
+      body: (
+        <>
+          <p>
+            Open an exercise in Edit and tap its <Ui icon={Ellipsis} label="Exercise actions" /> for more:
+          </p>
+          <Detail name="block-actions" alt="The exercise menu: Duplicate, Reorder blocks, Change exercise, Reps or time, Add paired exercise and more" />
+          <Bullets>
+            <li>
+              <B>Duplicate</B> copies the block, sets and all. <B>Reorder blocks</B> lets you drag blocks into a new order, then tap{' '}
+              <Ui>Done</Ui>.
+            </li>
+            <li>
+              <B>Change exercise</B> swaps the exercise and keeps the sets.
+            </li>
+            <li>
+              <B>Reps or time…</B> counts the sets in <B>Reps</B>, <B>Seconds</B> or <B>Minutes</B>, for planks, carries and the like. Tapping
+              the <B>Reps ▾</B> column heading does the same.
+            </li>
+            <li>
+              <B>Add paired exercise</B> or <B>Pair with next exercise</B> makes a <B>superset</B>: exercises done one set of each, then
+              repeated. They share one card, tagged A1, A2…, and move together. <B>Remove from superset</B> splits one out again.
+            </li>
+            <li>
+              <B>Base percentages on training max</B> makes this exercise's percentages use your training max instead of your 1RM.{' '}
+              <See topic="exercises-and-maxes" section="training-max">
+                Training max
+              </See>
+            </li>
+            <li>
+              <B>Delete block</B> removes it, with Undo.
+            </li>
+          </Bullets>
+          <Note>The menu only appears while the exercise is open and you're in Edit.</Note>
+        </>
+      ),
+    },
+    {
+      id: 'page-menu',
+      title: "The page's menu",
+      keywords: 'repeat save workout template add to program reorder delete workout',
+      body: (
+        <>
+          <p>
+            <Ui icon={Ellipsis} label="More actions" /> at the top right of a workout opens:
+          </p>
+          <Detail name="workout-menu" alt="The workout menu: Repeat as new workout, Save workout, Add to program, Reorder blocks, Delete workout" />
+          <Bullets>
+            <li>
+              <B>Repeat as new workout</B>: a fresh copy, planned for today.
+            </li>
+            <li>
+              <Ui icon={Bookmark}>Save workout</Ui>: keeps a copy in Workouts › Saved to reuse later. Coaches see{' '}
+              <Ui icon={ClipboardList}>Save as template</Ui> instead.
+            </li>
+            <li>
+              <B>Add to program…</B>: puts a copy on a day of a program.{' '}
+              <See topic="saved-and-programs" section="add-to-program">
+                Adding to a program
+              </See>
+            </li>
+            <li>
+              <B>Reorder blocks</B>: drag blocks into a new order.
+            </li>
+            <li>
+              <B>Delete workout…</B>: removes the workout and every set logged in it. This one can't be undone, so it asks first.
+            </li>
+          </Bullets>
+        </>
+      ),
+    },
+  ],
+}

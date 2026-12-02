@@ -30,6 +30,9 @@ const exerciseProgressPage = async () => ({
   Component: (await import('./features/progress/ExerciseProgressPage')).ExerciseProgressPage,
 })
 const oneRepMaxPage = async () => ({ Component: (await import('./features/tools/OneRepMaxPage')).OneRepMaxPage })
+// The manual is text and screenshots nobody needs on the way in.
+const helpPage = async () => ({ Component: (await import('./features/help/HelpPage')).HelpPage })
+const helpTopicPage = async () => ({ Component: (await import('./features/help/HelpTopicPage')).HelpTopicPage })
 
 function AppLayout() {
   return (
@@ -41,6 +44,15 @@ function AppLayout() {
       <Outlet />
     </>
   )
+}
+
+// ScrollRestoration saves each page's scroll position under its history entry's key. A page the app
+// didn't navigate to itself (the first one opened, a typed or shared link, a relaunch) has no key, and
+// React Router calls every such entry "default", so a freshly opened page would land at the position
+// saved for some other page, often near its bottom. Giving the entry its own key first means a new page
+// opens at the top and a reload keeps its place, as in any browser. React Router keeps the key.
+if (!window.history.state?.key) {
+  window.history.replaceState({ ...window.history.state, key: Math.random().toString(36).slice(2, 10) }, '')
 }
 
 export const router = createBrowserRouter([
@@ -92,6 +104,8 @@ export const router = createBrowserRouter([
           { path: 'tools/1rm', lazy: oneRepMaxPage },
           { path: 'progress/:exerciseId', lazy: exerciseProgressPage },
           { path: 'settings', Component: SettingsPage },
+          { path: 'help', lazy: helpPage },
+          { path: 'help/:topic', lazy: helpTopicPage },
         ],
       },
     ],

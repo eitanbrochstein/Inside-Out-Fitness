@@ -1,4 +1,5 @@
-import { Activity, ClipboardList, Plus, Send, Users } from 'lucide-react'
+import { Activity, CircleHelp, ClipboardList, Plus, Send, Users } from 'lucide-react'
+import { useNavigate } from 'react-router'
 import { useNewWorkout } from '@/features/workouts/useNewWorkout'
 import { useClientActivity, useClients } from '@/data/useCoaching'
 import { usePrograms } from '@/data/usePrograms'
@@ -6,6 +7,7 @@ import { useTemplates } from '@/data/useWorkouts'
 import { plural } from '@/lib/format'
 import { startOfWeek } from '@/lib/progress'
 import { Button } from '@/ui/Button'
+import { IconButton } from '@/ui/IconButton'
 import { NavTiles } from '@/ui/NavTiles'
 import { Page } from '@/ui/Page'
 import { PageHeader } from '@/ui/PageHeader'
@@ -17,13 +19,23 @@ export function CoachHomePage() {
   const programs = usePrograms()
   const activity = useClientActivity((clients.data ?? []).map((c) => c.id))
   const newTemplate = useNewWorkout('template')
+  const navigate = useNavigate()
 
   const weekStart = startOfWeek(new Date())
   const thisWeek = activity.data?.filter((w) => w.completed_at && new Date(w.completed_at) >= weekStart).length
 
   return (
     <Page>
-      <PageHeader hero title="Coaching" subtitle={<ModeSwitch value="coaching" />} />
+      <PageHeader
+        hero
+        title="Coaching"
+        subtitle={<ModeSwitch value="coaching" />}
+        actions={
+          <IconButton aria-label="How to use" onClick={() => navigate('/help', { viewTransition: true })}>
+            <CircleHelp className="size-[22px]" />
+          </IconButton>
+        }
+      />
 
       <NavTiles
         items={[

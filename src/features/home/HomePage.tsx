@@ -1,4 +1,4 @@
-import { CalendarDays, Dumbbell, Flame, History, LineChart, Plus, Settings } from 'lucide-react'
+import { CalendarDays, CircleHelp, Dumbbell, Flame, History, LineChart, Plus, Settings } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { ModeSwitch } from '@/features/coaching/ModeSwitch'
 import { useUserId } from '@/features/auth/AuthProvider'
@@ -69,6 +69,9 @@ export function HomePage() {
           <>
             <IconButton aria-label="New workout" variant="accent" size="md" className="mr-1" onClick={add}>
               <Plus className="size-5" strokeWidth={2.4} />
+            </IconButton>
+            <IconButton aria-label="How to use" onClick={() => navigate('/help', { viewTransition: true })}>
+              <CircleHelp className="size-[22px]" />
             </IconButton>
             <IconButton aria-label="Settings" onClick={() => navigate('/settings', { viewTransition: true })}>
               <Settings className="size-[22px]" />

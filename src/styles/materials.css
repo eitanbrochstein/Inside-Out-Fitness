@@ -174,7 +174,7 @@
       var(--elev-sm);
     transition: box-shadow var(--dur-fast) var(--ease-smooth);
   }
-  /* Held under a finger (the tab bar's lens): clearer glass with a brighter rim, lifted off the bar. */
+  /* Held under a finger (useLiquidLens): clearer glass with a brighter rim, lifted off the bar. */
   .glass-lens[data-lifted] {
     background:
       radial-gradient(120% 90% at 50% 0%, var(--glass-sheen), transparent 65%),

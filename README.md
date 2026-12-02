@@ -32,6 +32,8 @@ Demo accounts (all use password **password123**):
 
 Supabase Studio is at http://127.0.0.1:54323.
 
+The local stack never sends real email: every sign-in and sign-up code, whatever the address, lands in its mail catcher, Mailpit, at http://127.0.0.1:54324. In development the code page links there.
+
 > Use the project's own CLI (`pnpm exec supabase …` or the `db:*` scripts). The Homebrew build on this machine currently fails its code-signature check and is killed on launch.
 
 To try it on a phone on the same Wi-Fi, run `pnpm dev --host` and set `VITE_SUPABASE_URL` to `http://<your-mac-ip>:54321`.
@@ -48,6 +50,7 @@ To try it on a phone on the same Wi-Fi, run `pnpm dev --host` and set `VITE_SUPA
 | `pnpm db:test` | pgTAP tests: owner-only data, coach access and planning, notes and times, assignment, programs and saving them, notifications, training totals and records, account deletion (`supabase/tests`) |
 | `pnpm db:types` | Regenerate `src/lib/database.types.ts` after a migration |
 | `pnpm icons` | Regenerate PWA icons from `public/favicon.svg` |
+| `pnpm manual:shots [names…]` | Retake the How to Use manual's screenshots (`src/assets/manual`) from the local app. Needs `pnpm db:start` and `pnpm dev --port 5188 --strictPort`; it rebuilds throwaway `@tour.local.test` accounts from a copy of the seed and leaves everything else in the database alone (`scripts/manual-shots`) |
 | `pnpm native:sync` | Production build, copied into the iOS and Android projects |
 | `pnpm native:ios` / `pnpm native:android` | `native:sync`, then open the project in Xcode / Android Studio |
 | `pnpm native:icons` | Regenerate the native app icons and splash screens from `assets/` |

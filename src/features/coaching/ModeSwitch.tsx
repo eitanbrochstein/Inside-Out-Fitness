@@ -14,7 +14,8 @@ export function ModeSwitch({ value }: { value: Mode }) {
       aria-label="Mode"
       className="mt-2 max-w-64"
       value={value}
-      onChange={(m) => navigate(m === 'coaching' ? '/coach' : '/', { viewTransition: true })}
+      // Each mode's page has its own switch, so let the lens land before the page changes.
+      onChange={(m) => window.setTimeout(() => navigate(m === 'coaching' ? '/coach' : '/', { viewTransition: true }), 180)}
       options={[
         { value: 'personal', label: 'Personal' },
         { value: 'coaching', label: 'Coaching' },

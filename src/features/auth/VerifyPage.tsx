@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
 import { toast } from 'sonner'
-import { authErrorMessage, cleanCode, CODE_LENGTH, RESEND_SECONDS } from '@/lib/otp'
+import { authErrorMessage, cleanCode, CODE_LENGTH, localMailUrl, RESEND_SECONDS } from '@/lib/otp'
 import { supabase } from '@/lib/supabase'
 import { Aurora } from '@/ui/Aurora'
 import { Button } from '@/ui/Button'
@@ -27,6 +27,7 @@ export function VerifyPage() {
   const [resending, setResending] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const wait = useResendWait(pending?.sentAt)
+  const mailUrl = localMailUrl()
 
   if (session) return <Navigate to={pending?.from ?? '/'} replace />
   if (!pending) return <Navigate to="/login" replace />
@@ -121,7 +122,17 @@ export function VerifyPage() {
           </Button>
         </div>
       </Card>
-      <p className="mt-5 self-center text-center text-footnote text-muted">Can't find it? Check your spam folder.</p>
+      {mailUrl ? (
+        <p className="mt-5 self-center text-center text-footnote text-muted">
+          Local Supabase doesn't send real email. Find the code in{' '}
+          <a href={mailUrl} target="_blank" rel="noreferrer" className="text-accent-text">
+            Mailpit
+          </a>
+          .
+        </p>
+      ) : (
+        <p className="mt-5 self-center text-center text-footnote text-muted">Can't find it? Check your spam folder.</p>
+      )}
     </Page>
   )
 }

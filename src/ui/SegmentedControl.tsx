@@ -1,14 +1,18 @@
-import { useId } from 'react'
 import { motion } from 'motion/react'
 import { cn } from './cn'
-import { spring } from './motion'
+import { useLiquidLens } from './useLiquidLens'
 
 interface Option<T extends string> {
   value: T
   label: string
 }
 
-/** A glass track whose chosen option sits under a sliding lens. */
+const itemClass = 'flex h-9 flex-1 select-none items-center justify-center rounded-[10px] text-subhead font-semibold'
+
+/**
+ * A glass track whose chosen option sits under a liquid-glass lens (see useLiquidLens): tap an
+ * option, or press the lens and drag it along the track.
+ */
 export function SegmentedControl<T extends string>({
   options,
   value,
@@ -22,28 +26,55 @@ export function SegmentedControl<T extends string>({
   className?: string
   'aria-label'?: string
 }) {
-  const id = useId()
+  const { rowRef, itemRef, lifted, handlers, rowStyle, lensStyle, copyStyle } = useLiquidLens({
+    count: options.length,
+    active: options.findIndex((o) => o.value === value),
+    // These sit in scrolling pages: wait a beat before moving the lens, in case it's a scroll.
+    pressDelay: 90,
+    onSelect: (i) => {
+      if (options[i].value !== value) onChange(options[i].value)
+    },
+  })
+
   return (
-    <div role="radiogroup" aria-label={ariaLabel} className={cn('glass-control flex rounded-tile p-1', className)}>
-      {options.map((o) => {
-        const active = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            role="radio"
-            aria-checked={active}
-            onClick={() => onChange(o.value)}
-            className={cn(
-              'relative h-9 flex-1 select-none rounded-[10px] text-subhead font-semibold transition-colors duration-150',
-              active ? 'text-text' : 'text-muted',
-            )}
-          >
-            {active && <motion.span layoutId={`seg-${id}`} className="glass-lens absolute inset-0 rounded-[10px]" transition={spring.snappy} />}
-            <span className="relative">{o.label}</span>
-          </button>
-        )
-      })}
+    <div
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={cn('glass-control flex touch-pan-y select-none rounded-tile p-1 [-webkit-touch-callout:none]', className)}
+      {...handlers}
+    >
+      <div ref={rowRef} className="relative flex-1">
+        <motion.div className="flex" style={rowStyle}>
+          {options.map((o, i) => (
+            <button
+              key={o.value}
+              ref={itemRef(i)}
+              type="button"
+              role="radio"
+              aria-checked={o.value === value}
+              onClick={() => onChange(o.value)}
+              className={cn(itemClass, 'text-muted')}
+            >
+              {o.label}
+            </button>
+          ))}
+        </motion.div>
+
+        <motion.div
+          aria-hidden
+          data-lifted={lifted || undefined}
+          className="glass-lens pointer-events-none absolute inset-y-0 left-0 isolate overflow-hidden rounded-[10px]"
+          style={lensStyle}
+        >
+          <motion.div className="absolute inset-y-0 left-0 flex text-text" style={copyStyle}>
+            {options.map((o) => (
+              <div key={o.value} className={itemClass}>
+                {o.label}
+              </div>
+            ))}
+          </motion.div>
+        </motion.div>
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { nearestSlot, rubberBand } from './tabLens'
+import { nearestSlot, rubberBand } from './liquidLens'
 
 const slots = [
   { left: 0, width: 100 },
