@@ -15,6 +15,7 @@
 //   store-images/iphone-dynamic-island-medium-1206x2622/  App Store, 6.3" displays
 //   store-images/google-play-phone-1080x1920/             Google Play phone screenshots (at most 2:1)
 //   store-images/google-play-feature-graphic.png          Google Play's header image (1024×500)
+//   store-images/header/header-<W>x<H>.png                the header, at 5244×2950, 3840×2560 and 1920×1280
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { mkdir, readdir, rm } from 'node:fs/promises'
@@ -48,6 +49,13 @@ const SCREENS = [
 ]
 
 const FEATURE = { tagline: 'Plan, lift and log every set.<br>Train live with your coach.', left: 'home', right: 'live-session' }
+
+// The header, at each size a store takes it.
+const HEADERS = [
+  { W: 5244, H: 2950 },
+  { W: 3840, H: 2560 },
+  { W: 1920, H: 1280 },
+]
 
 // ---------- Capturing ----------
 
@@ -139,6 +147,10 @@ async function expand(page, exercise) {
 }
 
 async function capture() {
+  await fetch(BASE).catch(() => {
+    console.error(`The app isn't running at ${BASE}. Start it with: pnpm dev --port 5188 --strictPort`)
+    process.exit(1)
+  })
   console.log('Rebuilding the tour accounts…')
   execFileSync('scripts/manual-shots/fixture.sh', { stdio: 'inherit' })
   await rm(RAW, { recursive: true, force: true })
@@ -400,6 +412,40 @@ p{font-size:27px;font-weight:500;color:${MUTED};margin-top:30px;line-height:1.38
 </style><div class="copy"><img class="logo" src="${LOGO}"><p>${FEATURE.tagline}</p></div>
 <div class="a">${phone(FEATURE.left, 196)}</div><div class="b">${phone(FEATURE.right, 196)}</div>`
 
+/**
+ * The header at any size: laid out 1920 wide and as tall as the size's shape needs, then scaled. The logo
+ * and the line on the left; two phones on the right, over the logo's crescents.
+ */
+function header({ W, H }) {
+  const K = W / 1920
+  const height = H / K
+  const screenW = Math.min(Math.round(height * 0.33), 366) // two side by side fill the right half
+  const frameW = screenW + 2 * Math.round(screenW * 0.0215)
+  const frameH = (screenW * VIEWPORT.height) / VIEWPORT.width + 2 * Math.round(screenW * 0.0215)
+  const left = 1420 - frameW // the pair, centered on the right half
+  const top = (height - frameH) / 2
+  return `<!doctype html><style>${FONTS}
+body{width:${W}px;height:${H}px;overflow:hidden;background:${BG}}
+.canvas{position:relative;width:1920px;height:${height}px;transform:scale(${K});transform-origin:0 0;overflow:hidden;font-family:Inter;color:${TEXT};
+  background:radial-gradient(ellipse 50% 65% at 74% 30%,rgba(143,169,139,.26),transparent 70%),
+    radial-gradient(ellipse 45% 55% at 6% 100%,rgba(106,169,176,.13),transparent 70%),
+    linear-gradient(160deg,${BG_TOP} 0%,${BG} 55%,#040d10 100%)}
+.copy{position:absolute;left:150px;top:0;bottom:0;width:800px;display:flex;flex-direction:column;justify-content:center}
+.logo{width:540px}
+p{font-size:46px;font-weight:500;color:${MUTED};margin-top:46px;line-height:1.38}
+.a{position:absolute;left:${left}px;top:${top + 30}px;transform:rotate(-7deg)}
+.b{position:absolute;left:${left + frameW}px;top:${top - 18}px;transform:rotate(6deg)}
+</style><div class="canvas">
+<svg width="1920" height="${height}" style="position:absolute;inset:0">
+  <defs>
+    <linearGradient id="teal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6470"/><stop offset="1" stop-color="#173a43"/></linearGradient>
+    <linearGradient id="sage" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8ccb3"/><stop offset="1" stop-color="#6a8566"/></linearGradient>
+  </defs>${crescents(1420, height * 0.52, Math.min(height * 0.44, 520), false)}
+</svg>
+<div class="copy"><img class="logo" src="${LOGO}"><p>${FEATURE.tagline}</p></div>
+<div class="a">${phone(FEATURE.left, screenW)}</div><div class="b">${phone(FEATURE.right, screenW)}</div></div>`
+}
+
 async function compose() {
   const browser = await chromium.launch({ channel: 'chrome', headless: true })
   const render = async (html, width, height, path) => {
@@ -426,6 +472,10 @@ async function compose() {
   }
   await render(featureGraphic(), 1024, 500, join(OUT, 'google-play-feature-graphic.png'))
   console.log('  ✓ google-play-feature-graphic.png')
+  await rm(join(OUT, 'header'), { recursive: true, force: true })
+  await mkdir(join(OUT, 'header'), { recursive: true })
+  for (const size of HEADERS) await render(header(size), size.W, size.H, join(OUT, 'header', `header-${size.W}x${size.H}.png`))
+  console.log(`  ✓ header (${HEADERS.map((h) => `${h.W}×${h.H}`).join(', ')})`)
   await browser.close()
 }
 
