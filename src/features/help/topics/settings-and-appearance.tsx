@@ -56,17 +56,18 @@ export const settingsAndAppearance: Topic = {
     {
       id: 'appearance',
       title: 'Appearance',
-      keywords: 'theme dark light midnight carbon ember daylight chalk accent colour color glass',
+      keywords: 'theme dark light spruce midnight carbon ember linen daylight chalk accent sage colour color glass',
       body: (
         <>
-          <Detail name="settings-appearance" alt="Appearance settings: six themes, accent colours and the Glass switch" />
+          <Detail name="settings-appearance" alt="Appearance settings: the themes, accent colours and the Glass switch" />
           <Bullets>
             <li>
-              <B>Theme</B>: System (follows your phone's light or dark setting), Midnight (the default), Carbon, Ember, Daylight or Chalk.
+              <B>Theme</B>: Spruce (the default, in the logo's teal-navy), Midnight, Carbon, Ember, Linen (the logo's colours on white),
+              Daylight or Chalk. System follows your phone's light or dark setting, with Linen and Spruce.
             </li>
             <li>
-              <B>Accent</B>: the colour of buttons, charts and the glow behind every page. Each theme has its own, or pick Electric, Volt,
-              Blaze, Emerald, Violet or Rose.
+              <B>Accent</B>: the colour of buttons, charts and the glow behind every page. Each theme has its own, or pick Sage (the logo's
+              green), Electric, Volt, Blaze, Emerald, Violet or Rose.
             </li>
             <li>
               <B>Glass</B>: the translucent, lit surfaces. Turn it off for solid ones, which some people find easier to read.

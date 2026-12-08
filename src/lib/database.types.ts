@@ -77,17 +77,49 @@ isOneToOne: false
                   ]
                 },"exercises": {
                   Row: {
-                    "archived_at": string | null,"category": string,"created_at": string,"equipment": string,"id": string,"load_basis": string,"name": string,"owner_id": string | null
+                    "archived_at": string | null,"category": string,"created_at": string,"equipment": string,"id": string,"load_basis": string,"name": string,"one_off": boolean,"owner_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "archived_at"?: string | null,"category"?: string,"created_at"?: string,"equipment"?: string,"id"?: string,"load_basis"?: string,"name": string,"owner_id"?: string | null
+                    "archived_at"?: string | null,"category"?: string,"created_at"?: string,"equipment"?: string,"id"?: string,"load_basis"?: string,"name": string,"one_off"?: boolean,"owner_id"?: string | null
                   }
                   Update: {
-                    "archived_at"?: string | null,"category"?: string,"created_at"?: string,"equipment"?: string,"id"?: string,"load_basis"?: string,"name"?: string,"owner_id"?: string | null
+                    "archived_at"?: string | null,"category"?: string,"created_at"?: string,"equipment"?: string,"id"?: string,"load_basis"?: string,"name"?: string,"one_off"?: boolean,"owner_id"?: string | null
                   }
                   Relationships: [
                     
+                  ]
+                },"live_sessions": {
+                  Row: {
+                    "created_at": string,"ended_at": string | null,"host_id": string,"id": string,"source_template_id": string | null,"started_at": string | null,"title": string,"updated_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"ended_at"?: string | null,"host_id"?: string,"id"?: string,"source_template_id"?: string | null,"started_at"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"ended_at"?: string | null,"host_id"?: string,"id"?: string,"source_template_id"?: string | null,"started_at"?: string | null,"title"?: string,"updated_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "live_sessions_host_id_fkey"
+      columns: ["host_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "live_sessions_source_template_id_fkey"
+      columns: ["source_template_id"]
+isOneToOne: false
+      referencedRelation: "set_log"
+      referencedColumns: ["workout_id"]
+    },{
+      foreignKeyName: "live_sessions_source_template_id_fkey"
+      columns: ["source_template_id"]
+isOneToOne: false
+      referencedRelation: "workouts"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"notification_prefs": {
                   Row: {
@@ -283,14 +315,14 @@ isOneToOne: false
                   ]
                 },"workout_sets": {
                   Row: {
-                    "actual_distance_m": number | null,"actual_reps": number | null,"actual_seconds": number | null,"actual_weight_kg": number | null,"basis_max_kg": number | null,"block_id": string,"completed_at": string | null,"created_at": string,"id": string,"owner_id": string,"position": number,"prescribed_load_kg": number | null,"target_distance_m": number | null,"target_percent": number | null,"target_reps": number | null,"target_seconds": number | null,"target_tempo": string | null,"target_weight_kg": number | null,"updated_at": string
+                    "actual_distance_m": number | null,"actual_reps": number | null,"actual_rpe": number | null,"actual_seconds": number | null,"actual_weight_kg": number | null,"basis_max_kg": number | null,"block_id": string,"completed_at": string | null,"created_at": string,"id": string,"owner_id": string,"position": number,"prescribed_load_kg": number | null,"target_distance_m": number | null,"target_percent": number | null,"target_reps": number | null,"target_rpe": number | null,"target_seconds": number | null,"target_tempo": string | null,"target_weight_kg": number | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id": string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id": string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
+                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_rpe"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id": string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id": string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_rpe"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
                   }
                   Update: {
-                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id"?: string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id"?: string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
+                    "actual_distance_m"?: number | null,"actual_reps"?: number | null,"actual_rpe"?: number | null,"actual_seconds"?: number | null,"actual_weight_kg"?: number | null,"basis_max_kg"?: number | null,"block_id"?: string,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"owner_id"?: string,"position"?: number,"prescribed_load_kg"?: number | null,"target_distance_m"?: number | null,"target_percent"?: number | null,"target_reps"?: number | null,"target_rpe"?: number | null,"target_seconds"?: number | null,"target_tempo"?: string | null,"target_weight_kg"?: number | null,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -303,14 +335,14 @@ isOneToOne: false
                   ]
                 },"workouts": {
                   Row: {
-                    "assigned_at": string | null,"assigned_by": string | null,"completed_at": string | null,"created_at": string,"id": string,"kind": string,"notes": string,"owner_id": string,"program_day": number | null,"program_id": string | null,"program_run_id": string | null,"rpe": number | null,"scheduled_for": string | null,"scheduled_time": string | null,"source_workout_id": string | null,"started_at": string | null,"status": string,"subtitle": string,"title": string,"updated_at": string
+                    "assigned_at": string | null,"assigned_by": string | null,"completed_at": string | null,"created_at": string,"id": string,"kind": string,"live_session_id": string | null,"notes": string,"owner_id": string,"program_day": number | null,"program_id": string | null,"program_run_id": string | null,"rpe": number | null,"scheduled_for": string | null,"scheduled_time": string | null,"source_workout_id": string | null,"started_at": string | null,"status": string,"subtitle": string,"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assigned_at"?: string | null,"assigned_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"notes"?: string,"owner_id"?: string,"program_day"?: number | null,"program_id"?: string | null,"program_run_id"?: string | null,"rpe"?: number | null,"scheduled_for"?: string | null,"scheduled_time"?: string | null,"source_workout_id"?: string | null,"started_at"?: string | null,"status"?: string,"subtitle"?: string,"title"?: string,"updated_at"?: string
+                    "assigned_at"?: string | null,"assigned_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"live_session_id"?: string | null,"notes"?: string,"owner_id"?: string,"program_day"?: number | null,"program_id"?: string | null,"program_run_id"?: string | null,"rpe"?: number | null,"scheduled_for"?: string | null,"scheduled_time"?: string | null,"source_workout_id"?: string | null,"started_at"?: string | null,"status"?: string,"subtitle"?: string,"title"?: string,"updated_at"?: string
                   }
                   Update: {
-                    "assigned_at"?: string | null,"assigned_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"notes"?: string,"owner_id"?: string,"program_day"?: number | null,"program_id"?: string | null,"program_run_id"?: string | null,"rpe"?: number | null,"scheduled_for"?: string | null,"scheduled_time"?: string | null,"source_workout_id"?: string | null,"started_at"?: string | null,"status"?: string,"subtitle"?: string,"title"?: string,"updated_at"?: string
+                    "assigned_at"?: string | null,"assigned_by"?: string | null,"completed_at"?: string | null,"created_at"?: string,"id"?: string,"kind"?: string,"live_session_id"?: string | null,"notes"?: string,"owner_id"?: string,"program_day"?: number | null,"program_id"?: string | null,"program_run_id"?: string | null,"rpe"?: number | null,"scheduled_for"?: string | null,"scheduled_time"?: string | null,"source_workout_id"?: string | null,"started_at"?: string | null,"status"?: string,"subtitle"?: string,"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -318,6 +350,12 @@ isOneToOne: false
       columns: ["assigned_by"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "workouts_live_session_id_fkey"
+      columns: ["live_session_id"]
+isOneToOne: false
+      referencedRelation: "live_sessions"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "workouts_program_fk"
@@ -382,6 +420,9 @@ isOneToOne: false
             "accept_invite":
 { Args: { "p_code": string }; Returns: string
                            },
+"add_live_participants":
+{ Args: { "p_client_ids": (string)[],"p_scheduled_for": string,"p_session": string }; Returns: string[]
+                           },
 "add_program_workout":
 { Args: { "p_day": number,"p_new_id"?: string,"p_program": string,"p_source": string }; Returns: string
                            },
@@ -402,6 +443,12 @@ isOneToOne: false
 "coach_can_edit_block":
 { Args: { "p_block": string }; Returns: boolean
                            },
+"coach_can_edit_sets":
+{ Args: { "p_block": string }; Returns: boolean
+                           },
+"coach_plan_locked":
+{ Args: { "p_workout": string }; Returns: boolean
+                           },
 "coaches_actively":
 { Args: { "p_client": string,"p_coach": string }; Returns: boolean
                            },
@@ -411,6 +458,9 @@ isOneToOne: false
 "copy_workout":
 { Args: { "p_kind"?: string,"p_new_id"?: string,"p_owner"?: string,"p_scheduled_for"?: string,"p_source": string }; Returns: string
                            },
+"create_live_session":
+{ Args: { "p_client_ids": (string)[],"p_new_id"?: string,"p_scheduled_for": string,"p_template"?: string,"p_title"?: string }; Returns: string
+                           },
 "create_program_from_workouts":
 { Args: { "p_days": (number)[],"p_new_id"?: string,"p_title": string,"p_week_count": number,"p_workouts": (string)[] }; Returns: string
                            },
@@ -419,6 +469,9 @@ isOneToOne: false
                            },
 "duplicate_block":
 { Args: { "p_block": string,"p_new_id"?: string,"p_set_ids"?: (string)[] }; Returns: string
+                           },
+"end_live_session":
+{ Args: { "p_freezes"?: Json,"p_session": string }; Returns: undefined
                            },
 "enqueue_notification":
 { Args: { "p_body": string,"p_category": string,"p_collapse_key"?: string,"p_dedupe_key"?: string,"p_send_after"?: string,"p_title": string,"p_url": string,"p_user": string,"p_workout"?: string }; Returns: undefined
@@ -441,6 +494,15 @@ isOneToOne: false
                            },
 "is_coach_of":
 { Args: { "p_client": string }; Returns: boolean
+                           },
+"live_add":
+{ Args: { "p_client": string,"p_day": string,"p_session": string }; Returns: string
+                           },
+"live_edit_ok":
+{ Args: { "p_workout": string }; Returns: boolean
+                           },
+"live_edit_ok_block":
+{ Args: { "p_block": string }; Returns: boolean
                            },
 "monday_of":
 { Args: { "p_day": string }; Returns: string
@@ -477,6 +539,9 @@ isOneToOne: false
 "register_push_device":
 { Args: { "p_platform": string,"p_subscription"?: Json,"p_timezone"?: string,"p_token": string }; Returns: undefined
                            },
+"remove_live_participant":
+{ Args: { "p_workout": string }; Returns: string
+                           },
 "reorder_blocks":
 { Args: { "p_ids": (string)[],"p_workout": string }; Returns: undefined
                            },
@@ -491,6 +556,9 @@ isOneToOne: false
                            },
 "short_time":
 { Args: { "p_time": string }; Returns: string
+                           },
+"start_live_session":
+{ Args: { "p_session": string }; Returns: string
                            },
 "start_program":
 { Args: { "p_client_ids"?: (string)[],"p_program": string,"p_skip_before"?: string,"p_start": string }; Returns: string[]

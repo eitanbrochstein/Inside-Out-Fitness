@@ -4,7 +4,7 @@ import { ModeSwitch } from '@/features/coaching/ModeSwitch'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { AddWorkoutSheet } from '@/features/plan/AddWorkoutSheet'
 import { useAddWorkout } from '@/features/plan/useAddWorkout'
-import { isOwnOrLibrary, useExercises } from '@/data/useExercises'
+import { isListed, useExercises } from '@/data/useExercises'
 import { SUMMARY_WEEKS, useTrainingSummary, useWeeklyGoal } from '@/data/useInsights'
 import { useCurrentMaxes } from '@/data/useMaxes'
 import { useUnits } from '@/data/useProfile'
@@ -133,7 +133,7 @@ export function HomePage() {
             icon: Dumbbell,
             sub:
               exercises.data &&
-              `${plural(exercises.data.filter((e) => !e.archived_at && isOwnOrLibrary(e, uid)).length, 'exercise')} · ${plural(maxes.count, 'max', 'maxes')}`,
+              `${plural(exercises.data.filter((e) => isListed(e, uid)).length, 'exercise')} · ${plural(maxes.count, 'max', 'maxes')}`,
           },
           { to: '/progress', title: 'Progress', icon: LineChart, sub: summary.data && `${plural(week.done, 'session')} this week` },
         ]}

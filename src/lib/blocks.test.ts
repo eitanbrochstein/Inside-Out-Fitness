@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { Json } from './database.types'
 import {
   blockSettings,
+  cardioSettings,
   columnsOf,
   formatDistance,
   fromDistanceField,
   fromTimeField,
   groupBlocks,
   measureOf,
+  normalizeRpe,
   normalizeTempo,
   orderWithAfter,
   supersetOf,
@@ -36,16 +38,23 @@ describe('blockSettings', () => {
   })
 })
 
+const defaults = { measure: 'reps', load: true, percent: true, tempo: false, time: null, distance: null, rpe: false }
+
 describe('columns', () => {
   it('shows reps, % and load by default', () => {
-    expect(columnsOf(block('a'))).toEqual({ measure: 'reps', percent: true, tempo: false, time: null, distance: null })
+    expect(columnsOf(block('a'))).toEqual(defaults)
   })
 
   it('reads the optional columns, ignoring anything malformed', () => {
-    const b = block('a', { percent: false, tempo: true, time: 'sec', distance: 'yd' })
-    expect(columnsOf(b)).toEqual({ measure: 'reps', percent: false, tempo: true, time: 'sec', distance: 'yd' })
-    const bad = block('a', { percent: 'no', tempo: 1, time: 'hours', distance: 'miles' })
-    expect(columnsOf(bad)).toEqual({ measure: 'reps', percent: true, tempo: false, time: null, distance: null })
+    const b = block('a', { percent: false, tempo: true, time: 'sec', distance: 'yd', rpe: true })
+    expect(columnsOf(b)).toEqual({ ...defaults, percent: false, tempo: true, time: 'sec', distance: 'yd', rpe: true })
+    expect(columnsOf(block('a', { distance: 'km' })).distance).toBe('km')
+    const bad = block('a', { percent: 'no', load: 0, tempo: 1, time: 'hours', distance: 'miles', rpe: 'yes' })
+    expect(columnsOf(bad)).toEqual(defaults)
+  })
+
+  it('hides the % of max along with the weight', () => {
+    expect(columnsOf(block('a', { load: false }))).toEqual({ ...defaults, load: false, percent: false })
   })
 
   it('has no extra time column while the sets already count time', () => {
@@ -55,8 +64,34 @@ describe('columns', () => {
   it('stores only what differs from the defaults', () => {
     const b = block('a', { group: 'g' })
     expect(withSettings(b, { percent: false, tempo: true, distance: 'm' })).toEqual({ group: 'g', percent: false, tempo: true, distance: 'm' })
-    const on = block('a', { group: 'g', percent: false, tempo: true, time: 'sec', distance: 'm' })
-    expect(withSettings(on, { percent: true, tempo: false, time: null, distance: null })).toEqual({ group: 'g' })
+    const on = block('a', { group: 'g', percent: false, load: false, tempo: true, time: 'sec', distance: 'm', rpe: true })
+    expect(withSettings(on, { percent: true, load: true, tempo: false, time: null, distance: null, rpe: false })).toEqual({ group: 'g' })
+  })
+})
+
+describe('cardio', () => {
+  it('counts minutes and a distance, without a weight', () => {
+    expect(cardioSettings('Run', 'lb')).toEqual({ measure: 'min', load: false, distance: 'mi' })
+    expect(cardioSettings('Run', 'kg')).toEqual({ measure: 'min', load: false, distance: 'km' })
+    expect(columnsOf(block('a', cardioSettings('Bike', 'kg')))).toEqual({ ...defaults, measure: 'min', load: false, percent: false, distance: 'km' })
+  })
+
+  it('reads ergs in meters, sleds and pools by unit, and ropes by time alone', () => {
+    expect(cardioSettings('Rower', 'lb').distance).toBe('m')
+    expect(cardioSettings('Ski Erg', 'lb').distance).toBe('m')
+    expect(cardioSettings('Sled Push', 'lb').distance).toBe('yd')
+    expect(cardioSettings('Swim', 'kg').distance).toBe('m')
+    expect(cardioSettings('Jump Rope', 'kg')).toEqual({ measure: 'min', load: false })
+  })
+})
+
+describe('normalizeRpe', () => {
+  it('keeps 0–10 in half steps', () => {
+    expect(normalizeRpe(8)).toBe(8)
+    expect(normalizeRpe(7.3)).toBe(7.5)
+    expect(normalizeRpe(12)).toBe(10)
+    expect(normalizeRpe(-1)).toBe(0)
+    expect(normalizeRpe(null)).toBeNull()
   })
 })
 
@@ -68,6 +103,9 @@ describe('distance fields', () => {
     expect(toDistanceField(100, 'yd')).toBe(109.36)
     expect(toDistanceField(null, 'm')).toBeNull()
     expect(fromDistanceField(-5, 'm')).toBe(0)
+    expect(fromDistanceField(5, 'km')).toBe(5000)
+    expect(fromDistanceField(1, 'mi')).toBe(1609.344)
+    expect(toDistanceField(5000, 'mi')).toBe(3.11)
   })
 
   it('formats with its unit', () => {

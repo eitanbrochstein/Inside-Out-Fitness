@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
-import { Plus } from 'lucide-react'
+import { PencilLine, Plus } from 'lucide-react'
 import { useUserId } from '@/features/auth/AuthProvider'
 import type { Exercise } from '@/data/types'
-import { CATEGORIES, isOwnOrLibrary, newExercise, useCreateExercise, useExercises } from '@/data/useExercises'
+import { CATEGORIES, exerciseNamed, isListed, newExercise, useCreateExercise, useExercises, useUpdateExercise } from '@/data/useExercises'
+import { cleanExerciseName } from '@/lib/exercises'
 import { SearchField } from '@/ui/SearchField'
 import { SectionLabel } from '@/ui/SectionLabel'
 import { Sheet } from '@/ui/Sheet'
@@ -12,20 +13,28 @@ export function ExercisePickerSheet({
   open,
   onOpenChange,
   onPick,
+  onPickOneOff,
+  onCreateExercise,
   title = 'Add exercise',
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   onPick: (exercise: Exercise) => void
+  /** Offers 'Add "…" as a one-off' for a name that isn't there: an exercise kept out of the lists. */
+  onPickOneOff?: (name: string) => void
+  /** Saves a new exercise from Create "…" (a workout queues it ahead of the block that uses it). */
+  onCreateExercise?: (exercise: Exercise) => void
   title?: string
 }) {
   const uid = useUserId()
   const { data } = useExercises()
   const create = useCreateExercise()
+  const update = useUpdateExercise()
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
+  const name = cleanExerciseName(q)
 
-  const active = useMemo(() => (data ?? []).filter((e) => !e.archived_at && isOwnOrLibrary(e, uid)), [data, uid])
+  const active = useMemo(() => (data ?? []).filter((e) => isListed(e, uid)), [data, uid])
   const matches = query ? active.filter((e) => e.name.toLowerCase().includes(query)) : active
   const exact = active.some((e) => e.name.toLowerCase() === query)
 
@@ -36,9 +45,24 @@ export function ExercisePickerSheet({
   }
 
   const createNew = () => {
-    const e = newExercise(uid, { name: q.trim(), category: 'Other', equipment: 'other', load_basis: 'total' })
-    create.mutate(e)
+    // You can only have one exercise by each name: one you made a one-off or archived comes back instead.
+    const existing = exerciseNamed(data ?? [], uid, name)
+    if (existing?.owner_id === uid && (existing.one_off || existing.archived_at)) {
+      update.mutate({ id: existing.id, one_off: false, archived_at: null })
+      pick({ ...existing, one_off: false, archived_at: null })
+      return
+    }
+    if (existing) return pick(existing)
+    const e = newExercise(uid, { name, category: 'Other', equipment: 'other', load_basis: 'total' })
+    if (onCreateExercise) onCreateExercise(e)
+    else create.mutate(e)
     pick(e)
+  }
+
+  const addOneOff = () => {
+    onPickOneOff?.(name)
+    onOpenChange(false)
+    setQ('')
   }
 
   const groups = query
@@ -60,7 +84,20 @@ export function ExercisePickerSheet({
           className="mt-1 flex min-h-14 w-full items-center gap-3 rounded-tile px-2 text-left font-semibold text-accent-text transition-colors active:bg-(--glass-press)"
         >
           <Plus className="size-5" strokeWidth={2.4} />
-          Create “{q.trim()}”
+          Create “{name}”
+        </button>
+      )}
+      {query && !exact && onPickOneOff && (
+        <button
+          type="button"
+          onClick={addOneOff}
+          className="flex min-h-14 w-full items-center gap-3 rounded-tile px-2 py-2 text-left transition-colors active:bg-(--glass-press)"
+        >
+          <PencilLine className="size-5 shrink-0 text-accent-text" strokeWidth={2.2} />
+          <span className="min-w-0">
+            <span className="block font-semibold text-accent-text">Add “{name}” as a one-off</span>
+            <span className="block text-footnote text-muted">Not added to your exercises · its history is still kept</span>
+          </span>
         </button>
       )}
       {groups.map((g) => (

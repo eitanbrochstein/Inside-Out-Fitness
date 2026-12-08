@@ -14,7 +14,60 @@
 
 /* ---------- 1. Themes ---------- */
 
+/* Spruce, the default: the logo's teal-navy. :root wears it as a fallback should the attribute ever
+   be missing. */
 :root,
+[data-scheme='spruce'] {
+  color-scheme: dark;
+  --bg: #061216;
+  --bg-top: #0b1f26;
+  --glow: 30%;
+  --surface: #0c1b21;
+  --surface-2: #12252c;
+  --surface-3: #1a3039;
+  --card-fill: rgb(24 50 58 / 0.42);
+  --field-fill: rgb(2 10 13 / 0.5);
+  --border: rgb(170 215 205 / 0.1);
+  --border-strong: rgb(170 215 205 / 0.2);
+  --text: #e8f2ef;
+  --muted: #9bb1ab;
+  --faint: #73898a;
+  --danger: #ff6b6b;
+  --on-danger: #1a0505;
+  --warn: #f5b94a;
+  --success: #4fd18b;
+  --pr: #ffc94d;
+  --grid: rgb(170 215 205 / 0.08);
+  --series-1: #3987e5;
+  --series-2: #d95926;
+  --series-3: #199e70;
+  --series-4: #c98500;
+  --series-5: #d55181;
+  --series-other: #6b8085;
+  --elev-sm: 0 1px 2px rgb(0 0 0 / 0.35);
+  --elev-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 16px 40px rgb(0 0 0 / 0.42);
+  --elev-float: 0 6px 16px rgb(0 0 0 / 0.35), 0 24px 60px rgb(0 0 0 / 0.55);
+  --scrim: rgb(1 6 8 / 0.6);
+  --glass-fill: rgb(16 38 45 / 0.55);
+  --glass-panel: rgb(12 29 35 / 0.86);
+  --glass-light-base: #e6f2ee;
+  --glass-light-tint: 30%;
+  --glass-control-pct: 8%;
+  --glass-press-pct: 16%;
+  --glass-highlight-pct: 32%;
+  --glass-sheen-pct: 13%;
+  --glass-glint-pct: 24%;
+  --glass-edge-base: #e6f2ee;
+  --glass-edge-tint: 40%;
+  --glass-edge-pct: 22%;
+  --glass-shade: rgb(0 0 0 / 0.32);
+  --glass-shadow: 0 2px 6px rgb(0 0 0 / 0.3), 0 10px 30px rgb(0 0 0 / 0.42);
+  --glass-backdrop: blur(22px) saturate(1.6) brightness(0.75);
+  --glass-text-top: #f3faf7;
+  --glass-text-bottom: #a8c3b9;
+  --theme-color: #061216;
+}
+
 [data-scheme='midnight'] {
   color-scheme: dark;
   --bg: #070b18;
@@ -168,6 +221,58 @@
   --theme-color: #0d0806;
 }
 
+/* Linen: the logo on white. Off-white with a whisper of sage, and the logo's navy for text. */
+[data-scheme='linen'] {
+  color-scheme: light;
+  --bg: #f1f4f0;
+  --bg-top: #e5ebe3;
+  --glow: 22%;
+  --surface: #ffffff;
+  --surface-2: #f0f3ee;
+  --surface-3: #e3e9e1;
+  --card-fill: rgb(255 255 255 / 0.6);
+  --field-fill: rgb(237 241 235 / 0.75);
+  --border: rgb(18 38 44 / 0.09);
+  --border-strong: rgb(18 38 44 / 0.17);
+  --text: #12262c;
+  --muted: #50625f;
+  --faint: #788a87;
+  --danger: #c62f3a;
+  --on-danger: #ffffff;
+  --warn: #a66a00;
+  --success: #1f7a4d;
+  --pr: #9a6200;
+  --grid: rgb(18 38 44 / 0.07);
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --series-3: #1baf7a;
+  --series-4: #eda100;
+  --series-5: #e87ba4;
+  --series-other: #9aa6a3;
+  --elev-sm: 0 1px 2px rgb(18 38 44 / 0.08);
+  --elev-card: 0 1px 2px rgb(18 38 44 / 0.06), 0 14px 36px rgb(18 38 44 / 0.12);
+  --elev-float: 0 6px 16px rgb(18 38 44 / 0.1), 0 24px 60px rgb(18 38 44 / 0.2);
+  --scrim: rgb(10 25 30 / 0.3);
+  --glass-fill: rgb(252 254 251 / 0.58);
+  --glass-panel: rgb(252 254 251 / 0.9);
+  --glass-light-base: #ffffff;
+  --glass-light-tint: 12%;
+  --glass-control-pct: 55%;
+  --glass-press-pct: 85%;
+  --glass-highlight-pct: 95%;
+  --glass-sheen-pct: 70%;
+  --glass-glint-pct: 75%;
+  --glass-edge-base: #12262c;
+  --glass-edge-tint: 15%;
+  --glass-edge-pct: 14%;
+  --glass-shade: rgb(18 38 44 / 0.06);
+  --glass-shadow: 0 2px 6px rgb(18 38 44 / 0.06), 0 10px 30px rgb(18 38 44 / 0.1);
+  --glass-backdrop: blur(22px) saturate(1.6);
+  --glass-text-top: #4f6e58;
+  --glass-text-bottom: #12262c;
+  --theme-color: #f1f4f0;
+}
+
 [data-scheme='daylight'] {
   color-scheme: light;
   --bg: #eef2f9;
@@ -274,9 +379,19 @@
  * --accent marks (rings, chart lines, icons); --accent-2 its companion hue in gradients and
  * glows; --accent-fill and --accent-gradient fill buttons, with --on-accent on top;
  * --accent-text is the accent as readable text. Gradients run 135deg: tint, base, deep.
- * :root wears Electric as a fallback should the attribute ever be missing. */
+ * :root wears Sage as a fallback should the attribute ever be missing. */
 
+/* Sage: the logo's green, with its navy as the label on dark pages; the glow's companion is the
+   logo's teal brightened. */
 :root,
+[data-accent='sage'] {
+  --accent: #9fb59b;
+  --accent-2: #6aa9b0;
+  --accent-fill: #8fa98b;
+  --accent-gradient: linear-gradient(135deg, #b8ccb3 0%, #8fa98b 50%, #6a8566 100%);
+  --accent-text: #b4c8b0;
+  --on-accent: #10232a;
+}
 [data-accent='electric'] {
   --accent: #4a8dff;
   --accent-2: #3ee0ff;
@@ -327,6 +442,15 @@
 }
 
 /* On light pages (and inside them, unless a dark preview says otherwise). */
+[data-theme='light'][data-accent='sage'],
+[data-theme='light'] [data-accent='sage']:not([data-theme='dark']) {
+  --accent: #4f6e58;
+  --accent-2: #2f7d88;
+  --accent-fill: #4f6e58;
+  --accent-gradient: linear-gradient(135deg, #6f8f78 0%, #4f6e58 50%, #3a5443 100%);
+  --accent-text: #426150;
+  --on-accent: #ffffff;
+}
 [data-theme='light'][data-accent='electric'],
 [data-theme='light'] [data-accent='electric']:not([data-theme='dark']) {
   --accent: #2a5ff0;

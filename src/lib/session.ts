@@ -42,6 +42,22 @@ export function sessionTotals(blocks: SessionBlock[]) {
   return { setsDone, setsTotal, reps, volumeKg, exercisesDone, exercisesTotal }
 }
 
+/**
+ * Where someone is in a workout, for a coach following several people at once: sets done, the exercise
+ * they're on (the first with a set still to do) and the last set they logged.
+ */
+export function participantProgress<B extends SessionBlock>(blocks: B[]) {
+  const { setsDone, setsTotal } = sessionTotals(blocks)
+  const current = blocks.find((b) => b.type === 'exercise' && b.workout_sets.some((s) => !s.completed_at)) ?? null
+  let last: { block: B; set: SessionSet } | null = null
+  for (const block of blocks) {
+    for (const set of block.workout_sets) {
+      if (set.completed_at && (!last || set.completed_at > last.set.completed_at!)) last = { block, set }
+    }
+  }
+  return { setsDone, setsTotal, current, last }
+}
+
 export type RecordKind = 'weight' | 'e1rm' | 'reps'
 
 /** The best from earlier sessions (exercise_stats); absent the first time an exercise is done. */

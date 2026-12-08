@@ -3,7 +3,7 @@ import { Calculator, Plus, SearchX } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useUserId } from '@/features/auth/AuthProvider'
 import type { Exercise } from '@/data/types'
-import { CATEGORIES, EQUIPMENT, equipmentLabel, isOwnOrLibrary, newExercise, useCreateExercise, useExercises } from '@/data/useExercises'
+import { CATEGORIES, EQUIPMENT, equipmentLabel, isListed, newExercise, useCreateExercise, useExercises, useUpdateExercise } from '@/data/useExercises'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Chip'
 import { EmptyState } from '@/ui/EmptyState'
@@ -32,8 +32,7 @@ export function ExercisesPage() {
     () =>
       (data ?? []).filter(
         (e) =>
-          !e.archived_at &&
-          isOwnOrLibrary(e, uid) &&
+          isListed(e, uid) &&
           (!category || e.category === category) &&
           (!query || e.name.toLowerCase().includes(query)),
       ),
@@ -119,6 +118,7 @@ function NewExerciseSheet({
 }) {
   const uid = useUserId()
   const create = useCreateExercise()
+  const update = useUpdateExercise()
   const { data } = useExercises()
   const [name, setName] = useState('')
   const [category, setCategory] = useState<string>('Other')
@@ -126,12 +126,21 @@ function NewExerciseSheet({
   const [perHand, setPerHand] = useState(false)
 
   const trimmed = name.trim()
-  const taken = (data ?? []).some((e) => e.name.toLowerCase() === trimmed.toLowerCase())
+  const sameName = (e: Exercise) => e.name.toLowerCase() === trimmed.toLowerCase()
+  // You can only have one exercise by each name: one you made a one-off or archived comes back instead.
+  const hidden = (data ?? []).find((e) => e.owner_id === uid && (e.one_off || e.archived_at) && sameName(e))
+  const taken = (data ?? []).some((e) => e !== hidden && sameName(e))
 
   const save = () => {
-    const e = newExercise(uid, { name: trimmed, category, equipment, load_basis: perHand ? 'per_hand' : 'total' })
-    create.mutate(e)
+    const fields = { name: trimmed, category, equipment, load_basis: perHand ? 'per_hand' : 'total' }
     onOpenChange(false)
+    if (hidden) {
+      update.mutate({ id: hidden.id, ...fields, one_off: false, archived_at: null })
+      onCreated({ ...hidden, ...fields, one_off: false, archived_at: null })
+      return
+    }
+    const e = newExercise(uid, fields)
+    create.mutate(e)
     onCreated(e)
   }
 

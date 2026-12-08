@@ -54,7 +54,7 @@ export function LoginPage() {
   return (
     <Page className="flex min-h-dvh flex-col justify-center pb-16">
       <Aurora />
-      <Logo className="size-14" />
+      <Logo className="w-40" />
       <h1 className="mt-6 font-display text-display font-semibold glass-text">
         {mode === 'signin' ? 'Welcome back' : 'Create your journal'}
       </h1>

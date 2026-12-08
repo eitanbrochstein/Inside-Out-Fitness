@@ -67,6 +67,28 @@ export function freezeSet(set: SetPlan, ctx: LoadContext): Pick<SetPlan, 'basis_
   return { basis_max_kg: ctx.currentMaxKg, prescribed_load_kg: load.kg }
 }
 
+// A type rather than an interface, so it passes as JSON to the database.
+export type Freeze = {
+  id: string
+  basis_max_kg: number
+  prescribed_load_kg: number
+}
+
+/**
+ * What finishing a workout freezes: every percent set not frozen yet keeps the load it was prescribed
+ * today. `ctxFor` gives each block's max and the owner's unit and rounding (the trainee's, never the
+ * coach's, when a coach finishes it for them).
+ */
+export function workoutFreezes<B extends { workout_sets: (SetPlan & { id: string })[] }>(blocks: B[], ctxFor: (block: B) => LoadContext): Freeze[] {
+  return blocks.flatMap((b) => {
+    const ctx = ctxFor(b)
+    return b.workout_sets.flatMap((s) => {
+      const f = freezeSet(s, ctx)
+      return f ? [{ id: s.id, basis_max_kg: f.basis_max_kg!, prescribed_load_kg: f.prescribed_load_kg! }] : []
+    })
+  })
+}
+
 /** Epley estimate; only trusted for 1–12 reps. */
 export function estimate1RM(weight: number, reps: number): number | null {
   if (!(weight > 0) || !(reps >= 1) || reps > 12) return null

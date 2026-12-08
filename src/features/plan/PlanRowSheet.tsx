@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { toast } from 'sonner'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { keys } from '@/data/keys'
+import { useCoaches } from '@/data/useCoaching'
 import type { BlockWithSets, WorkoutListItem } from '@/data/types'
 import { useWorkoutActions, workoutQuery } from '@/data/useWorkout'
 import { useReschedule } from '@/data/useWorkouts'
@@ -21,7 +22,8 @@ import { Skeleton } from '@/ui/Skeleton'
 /**
  * A calendar row's ⋯: take exercises out of a planned workout, move it to another day, or take it off the
  * plan, without opening it. The trainee gets it on their own workouts; a coach on an unstarted one they
- * assigned (the database refuses anything else, as in the editor).
+ * assigned (the database refuses anything else, as in the editor). On a coach's workout the trainee can
+ * move it or skip it, but its exercises are the coach's.
  */
 export function PlanRowSheet({
   workout: w,
@@ -40,6 +42,10 @@ export function PlanRowSheet({
   const navigate = useNavigate()
   const isOwner = w.owner_id === uid
   const firstName = clientName?.split(/\s+/)[0] ?? 'Your client'
+  const fromCoach = isOwner && !!w.assigned_by && w.assigned_by !== w.owner_id
+  const coaches = useCoaches()
+  const coachPlan = fromCoach && (coaches.data ? coaches.data.some((c) => c.id === w.assigned_by) : true)
+  const coachName = w.coach?.display_name || 'Your coach'
   const [confirming, setConfirming] = useState(false)
   const doc = useQuery({ ...workoutQuery(w.id), enabled: open }).data
   const actions = useWorkoutActions(w.id, {
@@ -101,9 +107,11 @@ export function PlanRowSheet({
     : planned
       ? {
           label: 'Remove from plan…',
-          warning: w.program_run_id
-            ? 'Takes this workout off your plan. The program itself stays as it is.'
-            : 'Takes this workout off your plan. Saved workouts and programs it came from stay as they are.',
+          warning: coachPlan
+            ? `Takes this workout off your plan. ${coachName} will be notified.`
+            : w.program_run_id
+              ? 'Takes this workout off your plan. The program itself stays as it is.'
+              : 'Takes this workout off your plan. Saved workouts and programs it came from stay as they are.',
           confirm: 'Remove from plan',
           done: 'Removed from your plan',
         }
@@ -145,7 +153,7 @@ export function PlanRowSheet({
         </div>
       ) : (
         <div className="flex flex-col pb-2">
-          {planned && (
+          {planned && !coachPlan && (
             <section aria-label="Exercises" className="mb-3">
               <SectionLabel className="mb-1.5 px-1">Exercises</SectionLabel>
               {exercises == null ? (

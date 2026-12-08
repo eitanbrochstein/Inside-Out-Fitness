@@ -24,6 +24,8 @@ export type ExerciseStats = Database['public']['Functions']['exercise_stats']['R
 export type CoachClient = Row<'coach_clients'>
 export type Invite = Row<'coach_invites'>
 export type WorkoutComment = Row<'workout_comments'> & { author: { display_name: string | null } | null }
+/** A coach's live session: clients training at once, each on their own workout (workouts.live_session_id). */
+export type LiveSession = Row<'live_sessions'>
 
 /** The coach who assigned a workout, embedded via workouts.assigned_by. */
 type CoachRef = { coach: { display_name: string | null } | null }

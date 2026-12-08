@@ -79,9 +79,9 @@ select is((select s.target_percent from public.workout_sets s join public.workou
            join public.workouts w on w.id = b.workout_id where w.assigned_by is not null), 80::numeric,
   'the copy keeps the percentage, so it resolves against the client''s own max');
 select is_empty($$ select * from public.workouts where kind = 'template' $$, 'the client cannot see the master template');
-update public.workout_sets set target_percent = 70
-  where block_id in (select b.id from public.workout_blocks b join public.workouts w on w.id = b.workout_id where w.assigned_by is not null);
-select isnt_empty($$ select * from public.workouts where assigned_by is not null $$, 'the client can edit their copy');
+select throws_ok($$ update public.workout_sets set target_percent = 70
+  where block_id in (select b.id from public.workout_blocks b join public.workouts w on w.id = b.workout_id where w.assigned_by is not null) $$,
+  '42501', 'coach_plan_locked', 'the plan of the copy is the coach''s: the client can''t change it');
 
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
 select is((select target_percent from public.workout_sets where block_id = 'c0000000-0000-4000-8000-0000000000b1'), 80::numeric,

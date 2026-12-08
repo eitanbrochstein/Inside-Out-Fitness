@@ -13,6 +13,8 @@ import { RequireAuth } from './features/auth/RequireAuth'
 import { ExerciseDetailPage } from './features/exercises/ExerciseDetailPage'
 import { ExercisesPage } from './features/exercises/ExercisesPage'
 import { HomePage } from './features/home/HomePage'
+import { LiveSessionPage } from './features/live/LiveSessionPage'
+import { NewLiveSessionPage } from './features/live/NewLiveSessionPage'
 import { PrivacyPage } from './features/legal/PrivacyPage'
 import { PushSync } from './features/settings/PushSync'
 import { SettingsPage } from './features/settings/SettingsPage'
@@ -93,6 +95,8 @@ export const router = createBrowserRouter([
               { path: 'coach/clients/:clientId/progress/:exerciseId', lazy: exerciseProgressPage },
               { path: 'coach/assign', Component: AssignPage },
               { path: 'coach/activity', Component: ActivityPage },
+              { path: 'coach/live/new', Component: NewLiveSessionPage },
+              { path: 'coach/live/:id', Component: LiveSessionPage },
             ],
           },
           { path: 'join', Component: JoinPage },

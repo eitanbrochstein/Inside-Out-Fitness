@@ -1,8 +1,9 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { addDays, localMidnight } from '@/lib/calendar'
 import { todayISO } from '@/lib/dates'
-import { must, supabase } from '@/lib/supabase'
+import { LockedError, must, mustWrite, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { WorkoutDoc, WorkoutListItem } from './types'
 
@@ -49,14 +50,42 @@ export function useCalendar(from: string, to: string, ownerId?: string) {
   return useQuery(calendarQuery(ownerId ?? uid, from, to))
 }
 
-/** Moves a workout to another day. */
+/**
+ * Moves a workout to another day. The calendar moves it at once (dragging it is the point), and puts it
+ * back if the move is refused: a coach's assignment the client has started since, say.
+ */
 export function useReschedule(ownerId?: string) {
   const uid = useUserId()
   const owner = ownerId ?? uid
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async ({ id, date }: { id: string; date: string }) =>
-      must(await supabase.from('workouts').update({ scheduled_for: date }).eq('id', id)),
+      mustWrite(await supabase.from('workouts').update({ scheduled_for: date }).eq('id', id).select('id'), true),
+    onMutate: async ({ id, date }) => {
+      await qc.cancelQueries({ queryKey: keys.workouts(owner) })
+      // The open calendars and the current list; the rest of what sits under 'workouts' is left alone.
+      const snapshot = qc
+        .getQueriesData<WorkoutListItem[]>({ queryKey: keys.workouts(owner) })
+        .filter(([key, data]) => Array.isArray(data) && (key[2] === 'calendar' || key[2] === 'current'))
+      const item = snapshot.flatMap(([, data]) => data ?? []).find((w) => w.id === id)
+      if (item) {
+        const moved = { ...item, scheduled_for: date }
+        for (const [key, data] of snapshot) {
+          const [, , kind, from, to] = key as readonly unknown[]
+          if (kind === 'current') {
+            qc.setQueryData(key, data!.map((w) => (w.id === id ? moved : w)))
+          } else if (typeof from === 'string' && typeof to === 'string') {
+            const rest = data!.filter((w) => w.id !== id)
+            qc.setQueryData(key, date >= from && date <= to ? [...rest, moved] : rest)
+          }
+        }
+      }
+      return { snapshot }
+    },
+    onError: (error, _v, context) => {
+      for (const [key, data] of context?.snapshot ?? []) qc.setQueryData(key, data)
+      if (error instanceof LockedError) toast.error("Couldn't move that", { description: 'It was started or removed in the meantime.' })
+    },
     onSettled: (_d, _e, { id }) => {
       qc.invalidateQueries({ queryKey: keys.workouts(owner) })
       qc.invalidateQueries({ queryKey: keys.workout(id) })
@@ -132,6 +161,7 @@ export function useCreateWorkout() {
         program_id: program?.id ?? null,
         program_day: program?.day ?? null,
         program_run_id: null,
+        live_session_id: null,
         created_at: now,
         updated_at: now,
         coach: null,

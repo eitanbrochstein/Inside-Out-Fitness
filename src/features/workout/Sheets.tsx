@@ -1,11 +1,12 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowUpDown, Check, Columns3, Copy, Dumbbell, Link2, ListPlus, Scale, Trash2, Unlink2 } from 'lucide-react'
+import { ArrowUpDown, Check, Columns3, Copy, Dumbbell, Link2, ListPlus, Rows3, Scale, Trash2, Unlink2 } from 'lucide-react'
 import { motion } from 'motion/react'
 import type { BlockWithSets } from '@/data/types'
 import { allSets, duplicateOf } from '@/data/useWorkout'
 import {
   columnsOf,
-  DISTANCE_NAME,
+  DISTANCE_HEAD,
+  DISTANCE_UNITS,
   groupOf,
   MEASURE_NAME,
   MEASURES,
@@ -19,7 +20,7 @@ import {
 import { todayISO } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { success } from '@/lib/haptics'
-import { freezeSet, isPercentSet } from '@/lib/load'
+import { isPercentSet, workoutFreezes } from '@/lib/load'
 import { sessionRecords } from '@/lib/session'
 import { Button } from '@/ui/Button'
 import { ProgressRing } from '@/ui/charts/ProgressRing'
@@ -40,12 +41,15 @@ export function BlockActionsSheet({
   onOpenChange,
   onReorder,
   onChangeExercise,
+  onTextToSets,
 }: {
   block: BlockWithSets | null
   open: boolean
   onOpenChange: (open: boolean) => void
   onReorder: () => void
   onChangeExercise: (block: BlockWithSets) => void
+  /** Turns a text block into an exercise named by its title, with sets. */
+  onTextToSets: (block: BlockWithSets) => void
 }) {
   const { actions, deleteBlockWithUndo, doc, addPaired, openColumnsSheet } = useWorkoutPage()
   if (!block) return null
@@ -108,6 +112,11 @@ export function BlockActionsSheet({
             Reorder blocks
           </SheetAction>
         )}
+        {block.type === 'text' && (
+          <SheetAction icon={<Rows3 />} onClick={() => later(() => onTextToSets(block))}>
+            Add sets
+          </SheetAction>
+        )}
         {block.type === 'exercise' && (
           <>
             <SheetAction
@@ -161,7 +170,11 @@ export function BlockActionsSheet({
   )
 }
 
-export function FinishSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+/**
+ * Finishing a workout, then its summary and how hard it was. `onFinished` replaces the summary: a coach
+ * finishing a client's workout in a live session, for whom it's read-only from then on.
+ */
+export function FinishSheet({ open, onOpenChange, onFinished }: { open: boolean; onOpenChange: (open: boolean) => void; onFinished?: () => void }) {
   const page = useWorkoutPage()
   const [finished, setFinished] = useState(false)
   const sets = allSets(page.doc)
@@ -182,16 +195,10 @@ export function FinishSheet({ open, onOpenChange }: { open: boolean; onOpenChang
 
   const finish = () => {
     // Freeze every remaining percent set so the record keeps the loads prescribed today.
-    const freezes = page.doc.workout_blocks.flatMap((b) => {
-      const ctx = loadContextFor(page, b)
-      return b.workout_sets.flatMap((s) => {
-        const f = freezeSet(s, ctx)
-        return f ? [{ id: s.id, basis_max_kg: f.basis_max_kg!, prescribed_load_kg: f.prescribed_load_kg! }] : []
-      })
-    })
-    page.actions.finishWorkout.mutate(freezes)
+    page.actions.finishWorkout.mutate(workoutFreezes(page.doc.workout_blocks, (b) => loadContextFor(page, b)))
     if (records.length) success()
-    setFinished(true)
+    if (onFinished) onFinished()
+    else setFinished(true)
   }
 
   if (finished) {
@@ -250,8 +257,9 @@ export function FinishSheet({ open, onOpenChange }: { open: boolean; onOpenChang
 }
 
 /**
- * Which columns an exercise's sets show: reps or time, the % of max (off for accessories), and the
- * optional tempo, time and distance. Turning a column off hides it; what was typed in it is kept.
+ * Which columns an exercise's sets show: reps or time, the weight and % of max (off for cardio, and the %
+ * for accessories), and the optional tempo, time, distance and RPE. Turning a column off hides it; what
+ * was typed in it is kept.
  */
 export function ColumnsSheet({ block, open, onOpenChange }: { block: BlockWithSets | null; open: boolean; onOpenChange: (open: boolean) => void }) {
   const { actions } = useWorkoutPage()
@@ -274,15 +282,23 @@ export function ColumnsSheet({ block, open, onOpenChange }: { block: BlockWithSe
           />
         </ColumnChoice>
         <ColumnToggle
-          label={`% of ${maxName}`}
-          hint={
-            !c.percent && hasPercent
-              ? 'Hidden. Sets planned as a percentage keep it until you type a load.'
-              : 'Turn off for accessories you load by weight or by feel.'
-          }
-          checked={c.percent}
-          onChange={(on) => change({ percent: on })}
+          label="Weight"
+          hint="Turn off for cardio, holds and bodyweight work, where the sets are just reps, time or distance."
+          checked={c.load}
+          onChange={(on) => change({ load: on })}
         />
+        {c.load && (
+          <ColumnToggle
+            label={`% of ${maxName}`}
+            hint={
+              !c.percent && hasPercent
+                ? 'Hidden. Sets planned as a percentage keep it until you type a load.'
+                : 'Turn off for accessories you load by weight or by feel.'
+            }
+            checked={c.percent}
+            onChange={(on) => change({ percent: on })}
+          />
+        )}
         <ColumnToggle label="Tempo" hint="A tempo for each set, like 3010 or 31X1." checked={c.tempo} onChange={(on) => change({ tempo: on })} />
         {c.measure === 'reps' && (
           <ColumnChoice label="Time" hint="Beside the reps: a hold, a time cap, a rest.">
@@ -298,18 +314,23 @@ export function ColumnsSheet({ block, open, onOpenChange }: { block: BlockWithSe
             />
           </ColumnChoice>
         )}
-        <ColumnChoice label="Distance" hint="Sleds, sprints, carries, runs. Planned, then logged in Train.">
+        <ColumnChoice label="Distance" hint="Sleds, sprints, carries, runs, rows. Planned, then logged in Train.">
           <SegmentedControl<'off' | DistanceUnit>
             aria-label="Distance column"
             value={c.distance ?? 'off'}
             onChange={(v) => change({ distance: v === 'off' ? null : v })}
             options={[
               { value: 'off', label: 'Off' },
-              { value: 'm', label: DISTANCE_NAME.m },
-              { value: 'yd', label: DISTANCE_NAME.yd },
+              ...DISTANCE_UNITS.map((u) => ({ value: u, label: DISTANCE_HEAD[u] })),
             ]}
           />
         </ColumnChoice>
+        <ColumnToggle
+          label="RPE"
+          hint="How hard each set should feel, 0 to 10. The trainee logs how it felt in Train."
+          checked={c.rpe}
+          onChange={(on) => change({ rpe: on })}
+        />
       </div>
     </Sheet>
   )

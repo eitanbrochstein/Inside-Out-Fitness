@@ -6,14 +6,17 @@ import { syncStatusBar } from './native'
  * (themes.test.ts keeps the three in step).
  */
 export const THEMES = [
+  { id: 'spruce', label: 'Spruce', mode: 'dark', accent: 'sage', themeColor: '#061216' },
   { id: 'midnight', label: 'Midnight', mode: 'dark', accent: 'electric', themeColor: '#070b18' },
   { id: 'carbon', label: 'Carbon', mode: 'dark', accent: 'volt', themeColor: '#050506' },
   { id: 'ember', label: 'Ember', mode: 'dark', accent: 'blaze', themeColor: '#0d0806' },
+  { id: 'linen', label: 'Linen', mode: 'light', accent: 'sage', themeColor: '#f1f4f0' },
   { id: 'daylight', label: 'Daylight', mode: 'light', accent: 'electric', themeColor: '#eef2f9' },
   { id: 'chalk', label: 'Chalk', mode: 'light', accent: 'emerald', themeColor: '#f5f2ec' },
 ] as const
 
 export const ACCENTS = [
+  { id: 'sage', label: 'Sage' },
   { id: 'electric', label: 'Electric' },
   { id: 'volt', label: 'Volt' },
   { id: 'blaze', label: 'Blaze' },
@@ -29,8 +32,8 @@ export type AccentId = (typeof ACCENTS)[number]['id']
 /** 'theme' wears the theme's own accent. */
 export type AccentPreference = 'theme' | AccentId
 
-/** What "System" becomes in each OS mode. */
-export const SYSTEM_THEMES: Record<ThemeMode, ThemeId> = { dark: 'midnight', light: 'daylight' }
+/** What "System" becomes in each OS mode: Spruce and Linen, the logo's colours. */
+export const SYSTEM_THEMES: Record<ThemeMode, ThemeId> = { dark: 'spruce', light: 'linen' }
 
 export interface Appearance {
   theme: ThemePreference
@@ -38,7 +41,7 @@ export interface Appearance {
   glass: boolean
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'midnight', accent: 'theme', glass: true }
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'spruce', accent: 'theme', glass: true }
 
 const STORAGE_KEY = 'appearance'
 
@@ -46,7 +49,7 @@ export const isThemeId = (value: unknown): value is ThemeId => THEMES.some((t) =
 export const isAccentId = (value: unknown): value is AccentId => ACCENTS.some((a) => a.id === value)
 export const themeInfo = (id: ThemeId) => THEMES.find((t) => t.id === id)!
 
-/** Reads a stored or legacy value ('light' and 'dark' predate named themes). */
+/** Reads a stored or legacy value ('light' and 'dark' predate named themes, and meant what are now Midnight and Daylight). */
 export function normalizeTheme(value: unknown): ThemePreference {
   if (value === 'dark') return 'midnight'
   if (value === 'light') return 'daylight'

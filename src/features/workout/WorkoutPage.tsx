@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, Bookmark, CalendarPlus, CalendarRange, ClipboardList, Copy, Ellipsis, LayoutList, Play, Plus, Repeat, Send } from 'lucide-react'
+import { ArrowUpDown, Bookmark, CalendarPlus, CalendarRange, ClipboardList, Copy, Ellipsis, LayoutList, Play, Plus, Radio, Repeat, Send } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,18 +10,22 @@ import { MaxSheet } from '@/features/exercises/MaxSheet'
 import { AddToProgramSheet } from '@/features/library/AddToProgramSheet'
 import { keys } from '@/data/keys'
 import type { BlockWithSets, Exercise, MaxKind, WorkoutDoc } from '@/data/types'
+import { exerciseNamed, newExercise, useExercises } from '@/data/useExercises'
 import { useCurrentMaxes } from '@/data/useMaxes'
-import { useClients } from '@/data/useCoaching'
+import { useClients, useCoaches } from '@/data/useCoaching'
 import { useProfile, useUnits } from '@/data/useProfile'
 import { useProgram } from '@/data/usePrograms'
 import { useWorkoutStats } from '@/data/useStats'
-import { newBlockRow, newSetRow, useWorkout, useWorkoutActions } from '@/data/useWorkout'
+import { liveErrorMessage, useRemoveLiveParticipant } from '@/data/useLive'
+import { newBlockRow, newSetRow, useLiveWorkout, useWorkout, useWorkoutActions, workoutQuery } from '@/data/useWorkout'
 import { useCopyWorkout } from '@/data/useWorkouts'
-import { groupBlocks, groupOf, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
+import { cardioSettings, groupBlocks, groupOf, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
 import { programDayLabel } from '@/lib/calendar'
 import { formatScheduled, formatTimestamp, lowerRelative } from '@/lib/dates'
+import { cleanExerciseName } from '@/lib/exercises'
 import { supabase } from '@/lib/supabase'
 import { offerReminders } from '@/features/settings/offerReminders'
+import { tick } from '@/lib/haptics'
 import { useAutosave, useDraft } from '@/lib/useAutosave'
 import { useWakeLock } from '@/lib/useWakeLock'
 import { BottomBar } from '@/ui/BottomBar'
@@ -35,6 +39,8 @@ import { SegmentedControl } from '@/ui/SegmentedControl'
 import { Skeleton } from '@/ui/Skeleton'
 import { TimePill } from '@/ui/TimePill'
 import { ease } from '@/ui/motion'
+import { LiveStrip } from '@/features/live/LiveStrip'
+import { workoutAccess } from './access'
 import { useWorkoutPage, WorkoutPageContext, type Mode, type WorkoutPageState } from './context'
 import { Comments } from './Comments'
 import { ExerciseBlock } from './ExerciseBlock'
@@ -94,15 +100,21 @@ const isEmptyDoc = (d: WorkoutDoc) => d.status === 'planned' && !d.title.trim() 
 function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const fresh = !!(location.state as { fresh?: boolean } | null)?.fresh
+  const navState = location.state as { fresh?: boolean; mode?: Mode } | null
+  const fresh = !!navState?.fresh
+  // "Start workout" on Home opens the page ready to train: the Start button is right there.
+  const openTrain = navState?.mode === 'train'
   const qc = useQueryClient()
   const uid = useUserId()
   const isCoach = useProfile().data?.is_coach ?? false
-  const isOwner = doc.owner_id === uid
-  const isTemplate = doc.kind === 'template'
-  // A coach changes a workout they assigned until the client starts it. Anything else of a client's is read-only.
-  const coachEdit = !isOwner && !isTemplate && doc.assigned_by === uid && doc.status === 'planned'
-  const readOnly = !isOwner && !coachEdit
+  // Whose workout this is and where it stands decide what you can change: see workoutAccess.
+  const coaches = useCoaches()
+  const { isOwner, isTemplate, coachEdit, coachLive, live, liveHost, fromCoach, planLocked, readOnly, plan, log, notesLocked } = workoutAccess(
+    doc,
+    uid,
+    coaches.data?.map((c) => c.id),
+  )
+  const coachName = doc.coach?.display_name || 'your coach'
   // A day of a program: a template that lives in the program rather than the library.
   const programDay = doc.program_id && doc.program_day != null ? { id: doc.program_id, day: doc.program_day } : null
   const program = useProgram(programDay?.id)
@@ -111,13 +123,34 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const client = clients.byId.get(doc.owner_id)
   const ownerName = client?.name ?? 'Client'
   const firstName = ownerName.split(/\s+/)[0]
-  // On a workout a coach assigned, the notes are the coach's: the client reads them and replies in the comments.
-  const notesLocked = isOwner && !!doc.assigned_by && doc.assigned_by !== doc.owner_id
+  // On a workout a coach assigned, the notes are the coach's: the client reads them and replies in the
+  // comments. In a live session they're shared, like everything else.
   const noteFrom = notesLocked ? doc.coach?.display_name || 'your coach' : !isOwner && !doc.assigned_by ? firstName : null
   const actions = useWorkoutActions(doc.id, {
     ownerId: doc.owner_id,
-    guarded: !isOwner,
-    onLocked: () => toast.error(`${firstName} started this workout, so it's read-only now.`, { id: `locked-${doc.id}` }),
+    guarded: !isOwner || planLocked || live,
+    onLocked: () => {
+      // Live, a refusal means the other phone just removed what was being changed, or the session ended.
+      if (live) {
+        void qc.fetchQuery({ ...workoutQuery(doc.id), staleTime: 0 }).then((latest) =>
+          toast.error(
+            latest?.live_session_id && latest.status !== 'completed'
+              ? 'That just changed on the other phone.'
+              : 'The live session ended, so the usual rules apply again.',
+            { id: `locked-${doc.id}` },
+          ),
+        )
+        return
+      }
+      toast.error(
+        isOwner
+          ? `This is ${coachName}'s plan, so only they can change it.`
+          : doc.status === 'in_progress'
+            ? `${firstName} already logged that set.`
+            : `${firstName} started this workout. You can still change the sets they haven't logged.`,
+        { id: `locked-${doc.id}` },
+      )
+    },
   })
   const copy = useCopyWorkout()
   const myUnits = useUnits()
@@ -127,10 +160,14 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const exerciseIds = useMemo(() => doc.workout_blocks.flatMap((b) => (b.exercise_id ? [b.exercise_id] : [])), [doc.workout_blocks])
   const stats = useWorkoutStats(doc.id, isTemplate ? [] : exerciseIds, doc.owner_id)
 
-  const [ownMode, setMode] = useState<Mode>(isTemplate || doc.status === 'planned' ? 'edit' : 'train')
-  // A coach plans until the client starts, then reads what was logged.
-  const mode: Mode = isOwner ? ownMode : coachEdit ? 'edit' : 'train'
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set())
+  // A live session opens ready to train, as does "Start workout" on Home.
+  const trainFirst = openTrain || (!!doc.live_session_id && doc.status !== 'completed')
+  const [ownMode, setMode] = useState<Mode>(isTemplate || (doc.status === 'planned' && !trainFirst) ? 'edit' : 'train')
+  const [coachMode, setCoachMode] = useState<Mode>('train')
+  // A coach plans until the client starts, then watches what's logged and can adjust what's left; in a
+  // live session they switch between the two like the client. A client on their coach's plan trains it.
+  const mode: Mode = isOwner ? (planLocked ? 'train' : ownMode) : live || coachLive ? coachMode : coachEdit ? 'edit' : 'train'
+  const [expanded, setExpanded] = useState<Set<string>>(() => (trainFirst ? firstToTrain(doc.workout_blocks) : new Set()))
   const [reordering, setReordering] = useState(false)
   const [focusBlock, setFocusBlock] = useState<string | null>(null)
   const [sheet, setSheet] = useState<SheetState>({ type: null })
@@ -142,7 +179,9 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const sheetProps = (type: SheetState['type']) => ({ open: sheetOpen && sheet.type === type, onOpenChange: setSheetOpen })
 
   const completed = doc.status === 'completed'
-  useWakeLock(mode === 'train' && !completed && isOwner && !isTemplate)
+  useWakeLock(mode === 'train' && !completed && !isTemplate && (isOwner || liveHost))
+  // Two people on one workout (a coach's, or a client's being watched) see each other's changes as they happen.
+  useLiveWorkout(doc.id, !isTemplate && !completed && (!isOwner || fromCoach))
 
   // Leaving an empty page discards it: one of your own, or one you just put on a client's calendar.
   const alive = useRef(true)
@@ -154,7 +193,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
       window.setTimeout(async () => {
         if (alive.current) return // StrictMode remount
         const latest = qc.getQueryData<WorkoutDoc | null>(keys.workout(id))
-        if (!latest || !isEmptyDoc(latest)) return
+        if (!latest || !isEmptyDoc(latest) || latest.live_session_id) return
         if (latest.owner_id === uid ? latest.assigned_by : !(fresh && latest.assigned_by === uid)) return
         while (qc.isMutating({ mutationKey: ['createWorkout'] }) || qc.isMutating({ mutationKey: ['workout', id] })) {
           await new Promise((r) => window.setTimeout(r, 100))
@@ -176,12 +215,50 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
 
   const switchMode = (next: Mode) => {
     setReordering(false)
-    setMode(next)
-    if (next === 'train' && expanded.size === 0) {
-      const first = doc.workout_blocks.find((b) => b.type === 'exercise' && b.workout_sets.some((s) => !s.completed_at))
-      // A superset opens whole: its exercises are done in turns.
-      if (first) setExpanded(new Set((supersetOf(doc.workout_blocks, first.id) ?? [first]).map((b) => b.id)))
-    }
+    if (isOwner) setMode(next)
+    else setCoachMode(next)
+    if (next === 'train' && expanded.size === 0) setExpanded(firstToTrain(doc.workout_blocks))
+  }
+
+  // A workout starts when its Start button is pressed, not when the first set is checked.
+  const startWorkout = () => {
+    if (doc.status !== 'planned') return
+    tick()
+    actions.updateWorkout.mutate({ status: 'in_progress', started_at: new Date().toISOString() })
+  }
+  const promptStart = () => {
+    tick()
+    toast('Start the workout first', {
+      id: `start-${doc.id}`,
+      description: 'Then check off sets as you do them.',
+      action: { label: 'Start', onClick: startWorkout },
+    })
+  }
+
+  // Taking someone off a live session (the coach), or leaving it (the client). With nothing logged the
+  // workout goes; otherwise it stays on their plan as an ordinary one.
+  const removeLive = useRemoveLiveParticipant()
+  const leaveSession = () => {
+    setSheetOpen(false)
+    const sessionId = doc.live_session_id
+    removeLive.mutate(
+      { workoutId: doc.id, sessionId: liveHost ? sessionId : null },
+      {
+        onSuccess: (result) => {
+          if (liveHost) {
+            navigate(`/coach/live/${sessionId}`, { replace: true, viewTransition: true })
+            toast(`${firstName} is off the session`)
+          } else if (result === 'removed') {
+            navigate('/', { replace: true, viewTransition: true })
+            toast('You left the live session')
+          } else {
+            toast('You left the live session', { description: 'This workout stays on your plan.' })
+          }
+          if (result === 'removed') qc.removeQueries({ queryKey: keys.workout(doc.id) })
+        },
+        onError: (e) => toast.error(liveErrorMessage(e)),
+      },
+    )
   }
 
   const deleteBlockWithUndo = (block: BlockWithSets) => {
@@ -200,6 +277,22 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     scrollTo(block.id)
   }
 
+  // A cardio exercise starts out counting time and distance, without a weight. A one-off has no max to
+  // take a percentage of, so it starts without the % column.
+  const startingSettings = (exercise: Exercise) =>
+    exercise.one_off ? { percent: false } : exercise.category === 'Cardio' ? cardioSettings(exercise.name, units.unit) : {}
+
+  // A name typed in for this workout: the exercise you already have by that name, so its history carries
+  // on, or else a new one-off, kept out of your exercise lists.
+  const { data: exercises } = useExercises()
+  const exerciseForName = (name: string) => {
+    const existing = exerciseNamed(exercises ?? [], uid, name)
+    if (existing) return existing
+    const exercise = newExercise(uid, { name, category: 'Other', equipment: 'other', load_basis: 'total', one_off: true })
+    actions.createExercise(exercise)
+    return exercise
+  }
+
   // A new exercise directly below `anchor`'s superset, or paired with `anchor` into a new one.
   const pairWith = (anchor: BlockWithSets, exercise: Exercise) => {
     const members = supersetOf(doc.workout_blocks, anchor.id)
@@ -212,7 +305,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
       position: last.position + 1,
       type: 'exercise',
       exercise_id: exercise.id,
-      settings: { group },
+      settings: { ...startingSettings(exercise), group },
     })
     actions.insertBlockAfter.mutate({
       block: { ...block, exercise, workout_sets: [newSetRow({ block_id: block.id, owner_id: doc.owner_id, position: 0 })] },
@@ -235,11 +328,38 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
       pairWith(sheet.after, exercise)
       return
     }
-    const block = newBlockRow({ workout_id: doc.id, owner_id: doc.owner_id, position: nextPosition, type: 'exercise', exercise_id: exercise.id })
+    const block = newBlockRow({
+      workout_id: doc.id,
+      owner_id: doc.owner_id,
+      position: nextPosition,
+      type: 'exercise',
+      exercise_id: exercise.id,
+      settings: startingSettings(exercise),
+    })
     actions.addBlock.mutate({
       ...block,
       exercise,
       workout_sets: [newSetRow({ block_id: block.id, owner_id: doc.owner_id, position: 0 })],
+    })
+    setExpanded((prev) => new Set(prev).add(block.id))
+    scrollTo(block.id)
+  }
+
+  const pickOneOff = (name: string) => pickExercise(exerciseForName(name))
+
+  // A text block's ⋯ → Add sets: its title names the exercise and its text becomes the exercise's note.
+  const textToSets = (block: BlockWithSets) => {
+    const name = cleanExerciseName(block.title)
+    if (!name) {
+      toast('Give the block a title first', { description: "The title becomes the exercise's name." })
+      return
+    }
+    const exercise = exerciseForName(name)
+    actions.textToExercise.mutate({
+      block,
+      exercise,
+      settings: startingSettings(exercise),
+      set: newSetRow({ block_id: block.id, owner_id: doc.owner_id, position: 0 }),
     })
     setExpanded((prev) => new Set(prev).add(block.id))
     scrollTo(block.id)
@@ -267,6 +387,9 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     )
   }
 
+  // Taking an unstarted workout of your coach's off your plan is skipping it, and they hear about it.
+  const skipping = fromCoach && doc.status === 'planned'
+
   const deleteWorkout = async () => {
     setSheetOpen(false)
     // A coach's delete matches nothing once the client has started, so count what went.
@@ -287,7 +410,9 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
           : ['/workouts/saved', 'Saved workout deleted']
         : !isOwner
           ? [`/coach/clients/${doc.owner_id}`, 'Assignment removed']
-          : [completed ? '/workouts/history' : '/workouts', 'Workout deleted']
+          : skipping
+            ? ['/workouts', 'Removed from your plan']
+            : [completed ? '/workouts/history' : '/workouts', 'Workout deleted']
     navigate(to, { replace: true, viewTransition: true })
     qc.removeQueries({ queryKey: keys.workout(doc.id) })
     toast(message)
@@ -297,7 +422,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     setMode('edit')
     setReordering(true)
   }
-  const canReorder = doc.workout_blocks.length > 1
+  const canReorder = plan === 'full' && doc.workout_blocks.length > 1
 
   const saveItem = isCoach
     ? { icon: <ClipboardList />, label: 'Save as template', onClick: () => copyAndStay('template', 'Saved as a template') }
@@ -328,7 +453,10 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
         title: doc.title || untitled,
         items: [
           ...(isCoach
-            ? [{ icon: <Send />, label: 'Assign to clients', onClick: () => navigate(`/coach/assign?template=${doc.id}`, { viewTransition: true }) }]
+            ? [
+                { icon: <Send />, label: 'Assign to clients', onClick: () => navigate(`/coach/assign?template=${doc.id}`, { viewTransition: true }) },
+                { icon: <Radio />, label: 'Go live with clients…', onClick: () => navigate(`/coach/live/new?template=${doc.id}`, { viewTransition: true }) },
+              ]
             : []),
           { icon: <Play />, label: 'Start now', onClick: () => copyAs('workout', 'New workout created') },
           { icon: <CalendarPlus />, label: 'Schedule…', onClick: () => window.setTimeout(() => openSheet({ type: 'schedule' }), 250) },
@@ -343,6 +471,31 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
               warning: "Workouts you've already started from it stay in your journal.",
               confirm: 'Delete saved workout',
               onConfirm: deleteWorkout,
+            },
+      }
+    }
+    if (live) {
+      // Same rule as the server's: nothing logged, the workout goes; otherwise it stays on their plan.
+      const logged = doc.workout_blocks.some((b) => b.workout_sets.some((s) => s.completed_at))
+      return {
+        title: doc.title || 'Untitled workout',
+        items: [saveItem, ...reorderItems],
+        destructive: liveHost
+          ? {
+              label: 'Remove from session…',
+              warning: logged
+                ? `Takes ${firstName} off the live session. Their workout stays on their plan for them to finish.`
+                : `Takes ${firstName} off the live session. They haven't logged anything, so their workout is removed.`,
+              confirm: 'Remove from session',
+              onConfirm: leaveSession,
+            }
+          : {
+              label: 'Leave session…',
+              warning: logged
+                ? `You'll stop training live with ${coachName}. This workout stays on your plan for you to finish.`
+                : `You'll stop training live with ${coachName}. You haven't logged anything, so this workout is removed.`,
+              confirm: 'Leave session',
+              onConfirm: leaveSession,
             },
       }
     }
@@ -367,12 +520,19 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
         programItem,
         ...reorderItems,
       ],
-      destructive: {
-        label: 'Delete workout…',
-        warning: "This removes the workout and every set logged in it. This can't be undone.",
-        confirm: 'Delete workout',
-        onConfirm: deleteWorkout,
-      },
+      destructive: skipping
+        ? {
+            label: 'Remove from plan…',
+            warning: `Takes this workout off your plan.${planLocked ? ` ${coachName} will be notified.` : ''}`,
+            confirm: 'Remove from plan',
+            onConfirm: deleteWorkout,
+          }
+        : {
+            label: 'Delete workout…',
+            warning: "This removes the workout and every set logged in it. This can't be undone.",
+            confirm: 'Delete workout',
+            onConfirm: deleteWorkout,
+          },
     }
   }
   const menuItems = menuFor()
@@ -383,6 +543,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     actions,
     mode,
     readOnly,
+    plan,
+    log,
     isTemplate,
     isCoach,
     notesLocked,
@@ -401,6 +563,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     openColumnsSheet: (block) => openSheet({ type: 'columns', block }),
     addPaired: (block) => openSheet({ type: 'picker', replace: null, after: block }),
     deleteBlockWithUndo,
+    startWorkout,
+    promptStart,
   }
 
   const status = completed
@@ -414,12 +578,18 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
       ? isCoach
         ? 'Template'
         : 'Saved workout'
-      : !isOwner
-        ? `${ownerName} · ${status}`
-        : doc.assigned_by
-          ? `From ${doc.coach?.display_name || 'your coach'} · ${status}`
-          : status
-  const editable = mode === 'edit' && !readOnly
+      : liveHost
+        ? `${ownerName} · Live`
+        : !isOwner
+          ? `${ownerName} · ${status}`
+          : live
+            ? `Live with ${coachName} · ${status}`
+            : doc.assigned_by
+              ? `From ${doc.coach?.display_name || 'your coach'} · ${status}`
+              : status
+  const editable = mode === 'edit' && plan === 'full'
+  // A client on their coach's plan still moves it to another day.
+  const schedulable = editable || (planLocked && !completed)
 
   return (
     <WorkoutPageContext value={state}>
@@ -428,7 +598,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
           back
           eyebrow={eyebrow}
           title={<TitleField doc={doc} editable={editable} autoFocus={fresh} placeholder={untitled} />}
-          subtitle={<SubtitleField doc={doc} editable={editable} showDate={!isTemplate} />}
+          subtitle={<SubtitleField doc={doc} editable={editable} schedulable={schedulable} showDate={!isTemplate} />}
           actions={
             menu && (
               <IconButton aria-label="More actions" onClick={() => openSheet({ type: 'workout' })}>
@@ -439,8 +609,15 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
         />
 
         {coachEdit && <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">You can change this until {firstName} starts it.</p>}
+        {coachLive && (
+          <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">
+            {firstName} is training this now. In Edit, change the weights and reps of the sets they haven't logged; they'll see it right away.
+          </p>
+        )}
 
-        {isOwner && !isTemplate && (
+        {live && <LiveStrip doc={doc} host={liveHost} coachName={coachName} />}
+
+        {((isOwner && !isTemplate && !planLocked) || coachLive || liveHost) && (
           <SegmentedControl<Mode>
             aria-label="Mode"
             className="-mt-1 mb-5"
@@ -475,7 +652,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
                 ? isCoach
                   ? "A template is a page of blocks. Use percentages, and each client's loads come from their own 1RM."
                   : 'Plan it once, start it any day. Percentages use your maxes on the day you start it.'
-                : readOnly
+                : plan !== 'full'
                   ? 'Nothing planned in this workout yet.'
                   : mode === 'edit'
                     ? 'A workout is a page of blocks. Add text for warm-ups and notes, or an exercise to plan sets.'
@@ -534,9 +711,14 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
               <Repeat className="size-[18px]" />
               Repeat workout
             </Button>
+          ) : doc.status === 'planned' ? (
+            <Button size="lg" block onClick={startWorkout}>
+              <Play className="size-[18px] fill-current" />
+              {liveHost ? `Start ${firstName}'s workout` : 'Start workout'}
+            </Button>
           ) : (
             <Button size="lg" block onClick={() => openSheet({ type: 'finish' })}>
-              Finish workout
+              {liveHost ? `Finish for ${firstName}` : 'Finish workout'}
             </Button>
           )}
         </BottomBar>
@@ -548,6 +730,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
             {...sheetProps('picker')}
             title={sheet.type === 'picker' && sheet.replace ? 'Change exercise' : sheet.type === 'picker' && sheet.after ? 'Pair an exercise' : 'Add exercise'}
             onPick={pickExercise}
+            onPickOneOff={pickOneOff}
+            onCreateExercise={actions.createExercise}
           />
           <ColumnsSheet
             {...sheetProps('columns')}
@@ -566,8 +750,19 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
             block={sheet.type === 'block' ? (doc.workout_blocks.find((b) => b.id === sheet.block.id) ?? sheet.block) : null}
             onReorder={() => setReordering(true)}
             onChangeExercise={(block) => window.setTimeout(() => openSheet({ type: 'picker', replace: block }), 250)}
+            onTextToSets={textToSets}
           />
-          <FinishSheet {...sheetProps('finish')} />
+          <FinishSheet
+            {...sheetProps('finish')}
+            onFinished={
+              liveHost
+                ? () => {
+                    setSheetOpen(false)
+                    toast.success(`${firstName}'s workout is finished`, { description: 'Saved to their history.' })
+                  }
+                : undefined
+            }
+          />
           <ScheduleSheet
             {...sheetProps('schedule')}
             onSchedule={(date, time) => copyAndStay('workout', `Added to ${lowerRelative(formatScheduled(date))}`, date, time)}
@@ -578,6 +773,12 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
       {menu && <AddToProgramSheet key={sheet.type === 'program' ? sheet.n : 'program'} {...sheetProps('program')} workout={doc} />}
     </WorkoutPageContext>
   )
+}
+
+/** The first exercise with a set still to do, opened when training begins. A superset opens whole: its exercises are done in turns. */
+function firstToTrain(blocks: BlockWithSets[]): Set<string> {
+  const first = blocks.find((b) => b.type === 'exercise' && b.workout_sets.some((s) => !s.completed_at))
+  return new Set(first ? (supersetOf(blocks, first.id) ?? [first]).map((b) => b.id) : [])
 }
 
 /** Supersets are lettered A, B, C… down the page, so their exercises read A1, A2. */
@@ -623,7 +824,7 @@ function TitleField({
   )
 }
 
-function SubtitleField({ doc, editable, showDate }: { doc: WorkoutDoc; editable: boolean; showDate: boolean }) {
+function SubtitleField({ doc, editable, schedulable, showDate }: { doc: WorkoutDoc; editable: boolean; schedulable: boolean; showDate: boolean }) {
   const { actions } = useWorkoutPage()
   const uid = useUserId()
   const { draft, setDraft, setFocused } = useDraft(doc.subtitle)
@@ -636,17 +837,17 @@ function SubtitleField({ doc, editable, showDate }: { doc: WorkoutDoc; editable:
         label="Workout date"
         value={doc.scheduled_for}
         onChange={
-          editable
+          schedulable
             ? (scheduled_for) => actions.updateWorkout.mutate(scheduled_for ? { scheduled_for } : { scheduled_for: null, scheduled_time: null })
             : undefined
         }
       />
-      {doc.scheduled_for && (editable || doc.scheduled_time) && (
+      {doc.scheduled_for && (schedulable || doc.scheduled_time) && (
         <TimePill
           label="Workout time"
           value={doc.scheduled_time}
           onChange={
-            editable
+            schedulable
               ? (scheduled_time) => {
                   actions.updateWorkout.mutate({ scheduled_time })
                   // Your own workout at a time: a reminder is the point, if this device isn't set up for one.
@@ -682,7 +883,7 @@ function SubtitleField({ doc, editable, showDate }: { doc: WorkoutDoc; editable:
       ) : (
         doc.subtitle && <span>{doc.subtitle}</span>
       )}
-      {showDate && (editable || doc.scheduled_for) && !doc.completed_at && <span>{date}</span>}
+      {showDate && (schedulable || doc.scheduled_for) && !doc.completed_at && <span>{date}</span>}
     </span>
   )
 }

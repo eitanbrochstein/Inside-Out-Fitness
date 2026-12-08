@@ -9,7 +9,7 @@ import { WorkoutActionsSheet } from '@/features/workout/Sheets'
 import type { WorkoutListItem } from '@/data/types'
 import { calendarQuery, useCalendar, useReschedule, useWorkoutList } from '@/data/useWorkouts'
 import { addDays, addMonths, daysBetween, isMissed, mondayOf, monthGrid, monthOf, placeOnDays, weekDays, weekLabel } from '@/lib/calendar'
-import { formatDay, parseISODate, todayISO } from '@/lib/dates'
+import { formatDay, formatScheduled, lowerRelative, parseISODate, todayISO } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { Badge } from '@/ui/Chip'
 import { cn } from '@/ui/cn'
@@ -22,6 +22,7 @@ import { MonthGrid } from './MonthGrid'
 import { PlanRowSheet } from './PlanRowSheet'
 import { RunBanners } from './RunBanners'
 import { SaveWeeksSheet } from './SaveWeeksSheet'
+import { useDayDrag } from './useDayDrag'
 
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 const MONTH_RE = /^\d{4}-\d{2}$/
@@ -237,26 +238,65 @@ function WeekView({
     toast(`Moved ${w.title || 'workout'} to today`)
   }
 
+  // Hold a workout, then drop it on another day: its section below, or its date in the strip.
+  const dayDrag = useDayDrag<WorkoutListItem>((w, day) => {
+    const from = w.scheduled_for
+    if (day === from) return
+    reschedule.mutate({ id: w.id, date: day })
+    toast(`Moved ${w.title || 'workout'} to ${lowerRelative(formatScheduled(day))}`, {
+      id: `moved-${w.id}`,
+      action: from ? { label: 'Undo', onClick: () => reschedule.mutate({ id: w.id, date: from }) } : undefined,
+    })
+  })
+  const { drag } = dayDrag
+  // Where a dragged workout would land, unless that's where it already is.
+  const target = drag && drag.over !== drag.item.scheduled_for ? drag.over : null
+  const rowProps = { today, dragging: drag?.item.id ?? null, bind: dayDrag.bind, onMenu: openMenu }
+
   return (
     <div className="flex flex-col gap-5">
-      <WeekStrip days={days} today={today} placed={placed} />
-      <RunBanners owner={owner} monday={monday} today={today} />
+      <WeekStrip days={days} today={today} placed={placed} target={target} />
+      <RunBanners owner={owner} ownerName={ownerName} monday={monday} today={today} />
       {earlier.length > 0 && (
         <Group label="Earlier">
           {earlier.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} showDate onMove={moveToToday} onMenu={openMenu} />
+            <PlanRow key={w.id} w={w} showDate onMove={moveToToday} {...rowProps} />
           ))}
         </Group>
       )}
       {days.map((day) => (
-        <DaySection key={day} day={day} today={today} items={placed?.get(day) ?? null} onAdd={onAdd} onMove={moveToToday} onMenu={openMenu} />
+        <DaySection
+          key={day}
+          day={day}
+          today={today}
+          items={placed?.get(day) ?? null}
+          onAdd={onAdd}
+          onMove={moveToToday}
+          target={target === day}
+          rowProps={rowProps}
+        />
       ))}
       {unscheduled.length > 0 && (
         <Group label="Unscheduled">
           {unscheduled.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} onMenu={openMenu} />
+            <PlanRow key={w.id} w={w} {...rowProps} />
           ))}
         </Group>
+      )}
+      {drag && (
+        <motion.div
+          aria-hidden
+          style={{ x: dayDrag.x, y: dayDrag.y, width: drag.width }}
+          initial={{ scale: 1 }}
+          animate={{ scale: 1.03 }}
+          transition={{ duration: 0.15, ease }}
+          className="glass-card pointer-events-none fixed top-0 left-0 z-(--z-scrim) rounded-card px-4 py-3 shadow-float"
+        >
+          <span className="block truncate text-body font-semibold">{drag.item.title || 'Untitled workout'}</span>
+          <span className="mt-0.5 block truncate text-footnote text-muted">
+            {target ? `Move to ${longDay(target)}` : 'Drop it on another day'}
+          </span>
+        </motion.div>
       )}
       {menu && (
         <PlanRowSheet
@@ -278,8 +318,18 @@ function MonthView({ owner, month, today, onPick }: { owner: string; month: stri
   return <MonthGrid grid={grid} today={today} placed={placed} onPick={onPick} />
 }
 
-/** Mon–Sun with a dot per workout; a tap scrolls to that day. */
-function WeekStrip({ days, today, placed }: { days: string[]; today: string; placed: Map<string, WorkoutListItem[]> | null }) {
+/** Mon–Sun with a dot per workout; a tap scrolls to that day. A dragged workout can be dropped on a day here. */
+function WeekStrip({
+  days,
+  today,
+  placed,
+  target,
+}: {
+  days: string[]
+  today: string
+  placed: Map<string, WorkoutListItem[]> | null
+  target: string | null
+}) {
   return (
     <div className="glass-card grid grid-cols-7 gap-0.5 rounded-card p-1.5">
       {days.map((day) => {
@@ -291,11 +341,13 @@ function WeekStrip({ days, today, placed }: { days: string[]; today: string; pla
             key={day}
             type="button"
             onClick={() => scrollToDay(day)}
+            data-drop-day={day}
             aria-label={`${longDay(day)}: ${items.length ? plural(items.length, 'workout') : 'nothing planned'}`}
             aria-current={isToday ? 'date' : undefined}
             className={cn(
               'flex select-none flex-col items-center gap-1 rounded-tile py-2 transition-colors duration-150 active:bg-(--glass-press)',
               isToday && 'bg-accent-soft',
+              target === day && 'bg-accent-soft ring-2 ring-accent',
             )}
           >
             <span className="text-micro font-semibold uppercase text-faint">{d.toLocaleDateString(undefined, { weekday: 'narrow' })}</span>
@@ -308,26 +360,31 @@ function WeekStrip({ days, today, placed }: { days: string[]; today: string; pla
   )
 }
 
+type RowProps = Pick<Parameters<typeof PlanRow>[0], 'today' | 'dragging' | 'bind' | 'onMenu'>
+
 function DaySection({
   day,
   today,
   items,
   onAdd,
   onMove,
-  onMenu,
+  target,
+  rowProps,
 }: {
   day: string
   today: string
   items: WorkoutListItem[] | null
   onAdd?: (day: string) => void
   onMove?: (w: WorkoutListItem) => void
-  onMenu?: (w: WorkoutListItem) => void
+  /** A dragged workout would land here. */
+  target: boolean
+  rowProps: RowProps
 }) {
   const isToday = day === today
   return (
-    <section id={`day-${day}`} aria-label={longDay(day)} className="scroll-mt-16">
+    <section id={`day-${day}`} data-drop-day={day} aria-label={longDay(day)} className="scroll-mt-16">
       <div className="flex min-h-9 items-center gap-2 px-1">
-        <SectionLabel className={cn('flex-1', isToday && 'text-accent-text')}>{isToday ? `Today · ${shortDay(day)}` : shortDay(day)}</SectionLabel>
+        <SectionLabel className={cn('flex-1', (isToday || target) && 'text-accent-text')}>{isToday ? `Today · ${shortDay(day)}` : shortDay(day)}</SectionLabel>
         {items?.length === 0 && day < today && <span className="text-footnote text-faint">Rest</span>}
         {onAdd && (
           <IconButton size="sm" aria-label={`Add a workout on ${longDay(day)}`} onClick={() => onAdd(day)} className="-mr-1.5">
@@ -338,9 +395,14 @@ function DaySection({
       {!!items?.length && (
         <ListGroup className="mt-1">
           {items.map((w) => (
-            <PlanRow key={w.id} w={w} today={today} onMove={onMove} onMenu={onMenu} />
+            <PlanRow key={w.id} w={w} onMove={onMove} {...rowProps} />
           ))}
         </ListGroup>
+      )}
+      {target && (
+        <div className="mt-1 flex h-[60px] items-center justify-center rounded-card border-2 border-dashed border-accent bg-accent-soft text-footnote font-semibold text-accent-text">
+          Move here
+        </div>
       )}
     </section>
   )
@@ -361,17 +423,24 @@ function PlanRow({
   showDate,
   onMove,
   onMenu,
+  dragging,
+  bind,
 }: {
   w: WorkoutListItem
   today: string
   showDate?: boolean
   onMove?: (w: WorkoutListItem) => void
   onMenu?: (w: WorkoutListItem) => void
+  /** The workout being dragged to another day, if any. */
+  dragging?: string | null
+  bind?: ReturnType<typeof useDayDrag<WorkoutListItem>>['bind']
 }) {
   const uid = useUserId()
   const missed = isMissed(w, today)
   // Your own workouts, or one you assigned that hasn't been started: the same as the editor allows.
   const canChange = w.owner_id === uid || (w.assigned_by === uid && w.status === 'planned')
+  // What can move can be dragged to another day; a finished workout stays on the day it was done.
+  const draggable = !!bind && canChange && w.status !== 'completed'
   const exercises = w.workout_blocks.filter((b) => b.type === 'exercise').length
   const origin = w.assigned_by ? (w.assigned_by === uid ? 'Assigned' : `From ${w.coach?.display_name || 'your coach'}`) : null
   const sub = [showDate && w.scheduled_for ? longDay(w.scheduled_for) : null, origin, w.subtitle, exercises ? plural(exercises, 'exercise') : null]
@@ -379,10 +448,18 @@ function PlanRow({
     .join(' · ')
 
   return (
-    <div className="flex items-center">
+    <div
+      className={cn(
+        'flex items-center transition-opacity duration-150',
+        draggable && '[-webkit-touch-callout:none]',
+        dragging === w.id && 'opacity-35',
+      )}
+      {...(draggable ? bind(w) : {})}
+    >
       <Link
         to={`/w/${w.id}`}
         viewTransition
+        draggable={false}
         className="flex min-h-[60px] min-w-0 flex-1 select-none items-center gap-3 px-4 py-3 transition-colors duration-150 active:bg-(--glass-press)"
       >
         <span className="min-w-0 flex-1">

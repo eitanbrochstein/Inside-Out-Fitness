@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ChevronRight, Ellipsis, LineChart, Plus, Send } from 'lucide-react'
+import { ChevronRight, Ellipsis, LineChart, Plus, Radio, Send } from 'lucide-react'
 import { useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 import { useUserId } from '@/features/auth/AuthProvider'
@@ -170,7 +170,13 @@ export function ClientPage() {
         open={menu}
         onOpenChange={setMenu}
         title={client.name}
-        items={[]}
+        items={[
+          {
+            icon: <Radio />,
+            label: 'Train live now…',
+            onClick: () => navigate(`/coach/live/new?client=${client.id}`, { viewTransition: true }),
+          },
+        ]}
         destructive={{
           label: 'Remove client…',
           warning: `You'll lose access to ${client.name}'s journal. Workouts you assigned stay with them.`,

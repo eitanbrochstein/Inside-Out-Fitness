@@ -8,8 +8,8 @@ import { SectionLabel } from '@/ui/SectionLabel'
 import { useWorkoutPage } from './context'
 
 export function TextBlock({ block, autoFocus }: { block: BlockWithSets; autoFocus?: boolean }) {
-  const { mode } = useWorkoutPage()
-  if (mode === 'edit') return <EditableTextBlock block={block} autoFocus={autoFocus} />
+  const { mode, plan } = useWorkoutPage()
+  if (mode === 'edit' && plan === 'full') return <EditableTextBlock block={block} autoFocus={autoFocus} />
 
   if (!block.title && !block.body.trim()) return null
   // A heading with no body reads as a section label, like "STRENGTH" in the brief.

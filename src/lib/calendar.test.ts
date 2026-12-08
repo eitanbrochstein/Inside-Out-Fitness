@@ -19,7 +19,15 @@ import {
 } from './calendar'
 
 const w = (
-  over: Partial<{ id: string; status: string; scheduled_for: string | null; scheduled_time: string | null; completed_at: string | null; created_at: string }>,
+  over: Partial<{
+    id: string
+    status: string
+    scheduled_for: string | null
+    scheduled_time: string | null
+    completed_at: string | null
+    created_at: string
+    live_session_id: string | null
+  }>,
 ) => ({
   id: 'w',
   status: 'planned',
@@ -128,6 +136,14 @@ describe('pickUpNext', () => {
 
   test('a workout under way comes first', () => {
     expect(pickUpNext([todays, w({ id: 'live', status: 'in_progress', scheduled_for: '2026-10-20' })], today)?.id).toBe('live')
+  })
+
+  test("a coach's live session comes before anything: under way, then waiting to start", () => {
+    const mine = w({ id: 'mine', status: 'in_progress', scheduled_for: today })
+    const waiting = w({ id: 'waiting', scheduled_for: today, live_session_id: 'session' })
+    const training = w({ id: 'training', status: 'in_progress', scheduled_for: today, live_session_id: 'session' })
+    expect(pickUpNext([mine, waiting], today)?.id).toBe('waiting')
+    expect(pickUpNext([waiting, mine, training], today)?.id).toBe('training')
   })
 
   test("today's beats a missed one, and the next upcoming beats an undated one", () => {

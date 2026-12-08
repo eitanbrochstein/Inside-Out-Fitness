@@ -13,6 +13,7 @@ export interface SummarySet extends SetPlan {
   actual_seconds?: number | null
   target_distance_m?: number | null
   actual_distance_m?: number | null
+  target_rpe?: number | null
 }
 
 export type SummaryMode = 'edit' | 'train' | 'done'
@@ -26,8 +27,10 @@ export function exerciseSummary(args: {
   measure?: Measure
   /** The distance column's unit, when the exercise shows one. */
   distance?: DistanceUnit | null
+  /** Whether the exercise shows its RPE column: a planned RPE every set shares reads "@ RPE 8". */
+  rpe?: boolean
 }): string {
-  const { sets, mode, ctx, lastPerformedKg, measure = 'reps', distance = null } = args
+  const { sets, mode, ctx, lastPerformedKg, measure = 'reps', distance = null, rpe = false } = args
   const timed = measure !== 'reps'
   const n = sets.length
   if (n === 0) return 'No sets yet'
@@ -54,6 +57,19 @@ export function exerciseSummary(args: {
     return `${plural(done.length, 'set')} · top ${load} × ${top.reps}`
   }
 
+  const plan = planSummary(sets, ctx, lastPerformedKg, timed, distance)
+  const r = sets[0].target_rpe ?? null
+  return rpe && r != null && sets.every((s) => (s.target_rpe ?? null) === r) ? `${plan} @ RPE ${formatNumber(r)}` : plan
+}
+
+function planSummary(
+  sets: SummarySet[],
+  ctx: LoadContext,
+  lastPerformedKg: number | null | undefined,
+  timed: boolean,
+  distance: DistanceUnit | null,
+): string {
+  const n = sets.length
   const target = (s: SummarySet) => (timed ? (s.target_seconds ?? null) : s.target_reps)
   const first = target(sets[0])
   const same = first != null && sets.every((s) => target(s) === first)

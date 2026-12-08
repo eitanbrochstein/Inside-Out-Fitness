@@ -1,5 +1,6 @@
 -- Coach planning: a coach edits the plan of a workout they assigned until the client starts it, and
--- never the log. Everything else of the client's stays read-only to them.
+-- never the log. After that only the sets not yet logged can change (live_coaching.test.sql).
+-- Everything else of the client's stays read-only to them.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(37);
@@ -104,19 +105,19 @@ select pg_temp.as_user('dddddddd-0000-4000-8000-0000000000d0');
 select is_empty($$ update public.workouts set title = 'x' where id = current_setting('test.w')::uuid returning id $$,
   'another coach can''t edit C''s assignment');
 
--- The client still has full control of it.
+-- The client logs it.
 select pg_temp.as_user('aaaaaaaa-0000-4000-8000-0000000000a0');
 select isnt_empty($$ update public.workout_sets set actual_reps = 5, actual_weight_kg = 80, completed_at = now()
                     where block_id = current_setting('test.b')::uuid returning id $$, 'the client logs a set');
 update public.workouts set status = 'in_progress', started_at = now() where id = current_setting('test.w')::uuid;
 select isnt_empty($$ update public.workouts set rpe = 7 where id = current_setting('test.w')::uuid returning id $$, 'the client rates the session');
 
--- Once A has started, it's A's alone.
+-- Once A has started, the coach can't change the workout or what A logged.
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
 select is_empty($$ update public.workouts set title = 'late edit' where id = current_setting('test.w')::uuid returning id $$,
   'a started workout can''t be edited by the coach');
-select is_empty($$ update public.workout_sets set target_reps = 9 where block_id = current_setting('test.b')::uuid returning id $$,
-  'nor its sets');
+select throws_ok($$ update public.workout_sets set target_reps = 9 where block_id = current_setting('test.b')::uuid $$, '42501', 'set_already_logged',
+  'nor a set the client logged (an unlogged one can change: live_coaching.test.sql)');
 select throws_ok($$ insert into public.workout_blocks (workout_id, type) values (current_setting('test.w')::uuid, 'text') $$, '42501', null,
   'nor added to');
 select is_empty($$ delete from public.workouts where id = current_setting('test.w')::uuid returning id $$, 'nor taken back');

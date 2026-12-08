@@ -39,7 +39,7 @@ export const planning: Topic = {
     {
       id: 'days',
       title: 'Days',
-      keywords: 'today rest missed move to today earlier unscheduled live done',
+      keywords: 'today rest missed move to today earlier unscheduled live done drag drop hold move day',
       body: (
         <>
           <p>Below the strip, each day lists its workouts, sorted by time.</p>
@@ -55,6 +55,11 @@ export const planning: Topic = {
               gets lost.
             </li>
           </Bullets>
+          <Tip>
+            To move a workout, press and hold it until it lifts, then drag it onto another day: the day below, or its date in the strip at
+            the top. The page scrolls when you drag near the top or bottom. The message that follows has <Ui>Undo</Ui>. With a mouse, just
+            drag.
+          </Tip>
         </>
       ),
     },
@@ -70,19 +75,20 @@ export const planning: Topic = {
           <Bullets>
             <li>
               <B>Exercises</B>: tap <Ui icon={X} label="Remove" /> to take one out of a planned workout. It stays in the list, struck through,
-              with <Ui>Undo</Ui> until you close the sheet.
+              with <Ui>Undo</Ui> until you close the sheet. A workout from your coach keeps its exercises: they're your coach's to change.
             </li>
             <li>
               <B>Day</B>: move the workout to another day.
             </li>
             <li>
               <B>Remove from plan…</B> takes a planned workout off your plan. The saved workout or program it came from stays as it is. On a
-              finished workout this is <B>Delete workout…</B>, which deletes what you logged too. Both ask first.
+              workout from your coach, your coach is told you skipped it. On a finished workout this is <B>Delete workout…</B>, which deletes
+              what you logged too. Both ask first.
             </li>
           </Bullets>
           <Note>
             Coaches get the same menu on a client's plan, on the unstarted workouts they assigned: <B>Remove assignment…</B> takes one off the
-            client's plan. Once the client starts a workout, it's theirs.
+            client's plan. Once the client starts a workout, the coach can only change the sets not yet logged, from the workout itself.
           </Note>
         </>
       ),
@@ -127,8 +133,8 @@ export const planning: Topic = {
         <>
           <Bullets>
             <li>
-              To move a workout, open it and tap its date. <Ui icon={Clock}>Add time</Ui> gives it a time of day; a day's workouts then sort by
-              time.
+              To move a workout, drag it to another day on the plan, or open it and tap its date. <Ui icon={Clock}>Add time</Ui> gives it a
+              time of day; a day's workouts then sort by time.
             </li>
             <li>
               A saved workout has <B>Schedule…</B> in its <Ui icon={Ellipsis} label="More actions" /> menu: pick a <B>Day</B> and a{' '}
@@ -148,7 +154,7 @@ export const planning: Topic = {
     {
       id: 'programs-on-plan',
       title: 'Programs on your plan',
-      keywords: 'program banner week of running stop save to library',
+      keywords: 'program banner week of running stop save to library skip a day skip workout',
       body: (
         <>
           <p>
@@ -160,6 +166,11 @@ export const planning: Topic = {
             <See topic="saved-and-programs" section="start-stop">
               Starting and stopping programs
             </See>
+          </p>
+          <p>
+            To miss just one day, <B>Skip a day…</B> in the same menu lists the program's workouts that week (or the next ones, if there are
+            none). Tap <Ui>Skip</Ui> beside one, then <Ui>Skip workout</Ui>: that workout comes off your plan and the rest of the program
+            carries on. If the program is from your coach, they're told.
           </p>
         </>
       ),

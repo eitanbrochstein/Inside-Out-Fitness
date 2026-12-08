@@ -51,11 +51,12 @@ select throws_ok($$ update public.workouts set notes = 'meh' where id = current_
   'the client can''t change a coach''s workout note');
 select throws_ok($$ update public.workout_blocks set notes = 'meh' where id = current_setting('test.b')::uuid $$, '42501', 'coach_note_locked',
   'or exercise note');
-select isnt_empty($$ update public.workouts set scheduled_time = '06:00', title = 'Upper (early)' where id = current_setting('test.w')::uuid returning id $$,
-  'but can move it to another time, and change the rest');
-select lives_ok($$ select public.duplicate_block(current_setting('test.b')::uuid) $$, 'duplicating a coach''s exercise works');
-select is((select count(*) from public.workout_blocks where workout_id = current_setting('test.w')::uuid and notes like 'Elbows tucked%'),
-  2::bigint, 'and the copy keeps its note');
+select isnt_empty($$ update public.workouts set scheduled_time = '06:00' where id = current_setting('test.w')::uuid returning id $$,
+  'but can move it to another time');
+select throws_ok($$ update public.workouts set title = 'Upper (early)' where id = current_setting('test.w')::uuid $$, '42501', 'coach_plan_locked',
+  'the rest of the plan is the coach''s: no renaming it');
+select throws_ok($$ select public.duplicate_block(current_setting('test.b')::uuid) $$, '42501', 'coach_plan_locked',
+  'or duplicating its exercises');
 
 -- On their own workouts, notes are theirs.
 insert into public.workouts (id, title, scheduled_for, scheduled_time) values ('a0000000-0000-4000-8000-00000000000a', 'Solo', '2026-11-25', '07:15');

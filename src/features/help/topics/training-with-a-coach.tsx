@@ -42,29 +42,74 @@ export const trainingWithACoach: Topic = {
       keywords: 'privacy coach access see data',
       body: (
         <Bullets>
-          <li>Your workouts, maxes and progress, including how hard you rated each session.</li>
-          <li>They can assign workouts and programs, record a max for you, and adjust a workout they sent until you start it.</li>
+          <li>Your workouts, maxes and progress, including how hard you rated each session and each set.</li>
+          <li>
+            They can assign workouts and programs and record a max for you. They can adjust a workout they sent until you start it, and
+            after that the weights and reps of the sets you haven't logged yet.
+          </li>
+          <li>
+            While you train one of their workouts, they can watch your sets come in live, and you see their changes as they make them.
+          </li>
+          <li>In a live session with them, they can change anything in that workout, and log sets for you, until the session ends.</li>
           <li>They can't change what you logged or your effort ratings, and your own workouts stay yours.</li>
         </Bullets>
       ),
     },
     {
+      id: 'live',
+      title: 'Training live with your coach',
+      keywords: 'live session join gym in person group class together coach logs for me leave',
+      body: (
+        <>
+          <p>
+            When your coach goes live with you, you get a notification, and Home shows the workout with a <Ui>Join</Ui> button. It opens in
+            Train.
+          </p>
+          <Bullets>
+            <li>
+              Your coach usually starts everyone together. To start on your own, tap <Ui>Start workout</Ui>.
+            </li>
+            <li>
+              While the session is open, you and your coach can both change anything in your workout: the sets, the weights, the exercises,
+              the notes. Either of you can log a set, and each sees the other's changes as they happen.
+            </li>
+            <li>
+              When your coach ends the session, your workout is finished and saved to your history. You can finish it sooner yourself.
+            </li>
+            <li>
+              To leave, open the workout's menu and tap <B>Leave session…</B> If you've logged a set, the workout stays on your plan.
+            </li>
+          </Bullets>
+        </>
+      ),
+    },
+    {
       id: 'assigned-workouts',
       title: 'Workouts from your coach',
-      keywords: 'assigned workout from coach program banner badge',
+      keywords: 'assigned workout from coach program banner badge plan locked skip remove change weight reps',
       body: (
         <>
           <p>
             Workouts your coach sends appear on your plan marked <B>From Coach Casey</B> (with your coach's name). Their loads come from your
-            own maxes. Train them like any other workout.
+            own maxes.
           </p>
           <p>
-            A program from your coach shows as a banner on your plan. Its menu lets you{' '}
-            <Ui icon={BookmarkPlus}>Save to my library</Ui> or stop it.{' '}
+            The plan is your coach's: they choose the exercises, sets and weights, and you log it. A workout from them opens straight in
+            Train, where you fill in the reps you did (and any time, distance or RPE), and each set logs the weight they set. You can still
+            move it to another day.{' '}
+            <See topic="train-mode" section="logging-sets">
+              Logging sets
+            </See>
+          </p>
+          <p>
+            Can't make one? Its <B>Remove from plan…</B> takes it off your plan, and your coach is told you skipped it. A program from your
+            coach shows as a banner on your plan. Its menu lets you <B>Skip a day…</B> of it, <Ui icon={BookmarkPlus}>Save to my library</Ui>{' '}
+            or stop it, and your coach hears about a skip or a stop too.{' '}
             <See topic="planning" section="programs-on-plan">
               Programs on your plan
             </See>
           </p>
+          <Note>If you leave your coach, the workouts they planned become yours to change.</Note>
         </>
       ),
     },

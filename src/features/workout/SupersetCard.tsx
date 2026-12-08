@@ -7,7 +7,7 @@ import { ExerciseBlock } from './ExerciseBlock'
 /** Exercises paired into one block: done back to back, a set of each in turn. Tagged A1, A2, … */
 export function SupersetCard({ blocks, letter }: { blocks: BlockWithSets[]; letter: string }) {
   const page = useWorkoutPage()
-  const editable = page.mode === 'edit' && !page.readOnly
+  const editable = page.mode === 'edit' && page.plan === 'full'
   return (
     <Card className="relative overflow-hidden">
       <span aria-hidden className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-[linear-gradient(180deg,var(--accent-2),var(--accent))]" />

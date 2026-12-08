@@ -9,10 +9,15 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 
 
 const show = (v: number | null) => (v == null ? '' : String(Math.round(v * 100) / 100))
 
-/** Numeric input that edits a local draft and commits on blur or Enter. Selects its contents on focus. */
+/**
+ * Numeric input that edits a local draft and commits on blur or Enter. Selects its contents on focus.
+ * Only a typed change commits: a field you only passed through never writes back what it showed when you
+ * arrived, which may since have changed (a % that moved its load, or an edit from the other phone).
+ */
 export function NumberField({ value, onCommit, decimals = true, className, ...props }: Props) {
   const [draft, setDraft] = useState(show(value))
   const [focused, setFocused] = useState(false)
+  const [edited, setEdited] = useState(false)
   const [synced, setSynced] = useState(value)
   if (!focused && value !== synced) {
     setSynced(value)
@@ -20,6 +25,10 @@ export function NumberField({ value, onCommit, decimals = true, className, ...pr
   }
 
   const commit = () => {
+    if (!edited) {
+      setDraft(show(value))
+      return
+    }
     const trimmed = draft.trim().replace(',', '.')
     const parsed = trimmed === '' ? null : Number(trimmed)
     if (parsed != null && !Number.isFinite(parsed)) {
@@ -36,13 +45,18 @@ export function NumberField({ value, onCommit, decimals = true, className, ...pr
       enterKeyHint="done"
       autoComplete="off"
       value={draft}
-      onChange={(e) => setDraft(e.target.value.replace(decimals ? /[^\d.,]/g : /\D/g, ''))}
+      onChange={(e) => {
+        setDraft(e.target.value.replace(decimals ? /[^\d.,]/g : /\D/g, ''))
+        setEdited(true)
+      }}
       onFocus={(e) => {
         setFocused(true)
+        setEdited(false)
         e.target.select()
       }}
       onBlur={() => {
         setFocused(false)
+        setEdited(false)
         commit()
       }}
       onKeyDown={(e) => {

@@ -10,7 +10,7 @@ export function Splash() {
   }, [])
   return (
     <div role="status" aria-label="Loading" className="fixed inset-0 grid place-items-center">
-      {visible && <Logo className="size-16 animate-pop" />}
+      {visible && <Logo className="w-44 animate-pop" />}
     </div>
   )
 }

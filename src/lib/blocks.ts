@@ -11,9 +11,12 @@ export const MEASURE_HEAD: Record<Measure, string> = { reps: 'Reps', sec: 'Sec',
 export const MEASURE_NAME: Record<Measure, string> = { reps: 'Reps', sec: 'Seconds', min: 'Minutes' }
 
 /** A distance column's unit. Distance is always stored in meters, like weights in kg. */
-export type DistanceUnit = 'm' | 'yd'
-export const DISTANCE_HEAD: Record<DistanceUnit, string> = { m: 'm', yd: 'yd' }
-export const DISTANCE_NAME: Record<DistanceUnit, string> = { m: 'Meters', yd: 'Yards' }
+export type DistanceUnit = 'm' | 'yd' | 'km' | 'mi'
+export const DISTANCE_UNITS: DistanceUnit[] = ['m', 'yd', 'km', 'mi']
+export const DISTANCE_HEAD: Record<DistanceUnit, string> = { m: 'm', yd: 'yd', km: 'km', mi: 'mi' }
+export const DISTANCE_NAME: Record<DistanceUnit, string> = { m: 'Meters', yd: 'Yards', km: 'Kilometers', mi: 'Miles' }
+const METERS_PER: Record<DistanceUnit, number> = { m: 1, yd: 0.9144, km: 1000, mi: 1609.344 }
+const isDistanceUnit = (v: unknown): v is DistanceUnit => typeof v === 'string' && v in METERS_PER
 
 export interface BlockSettings {
   /** Consecutive exercise blocks sharing a group are a superset. */
@@ -21,12 +24,16 @@ export interface BlockSettings {
   measure?: Measure
   /** false hides the % of max column (accessories loaded by weight or feel). Shown when absent. */
   percent?: false
+  /** false hides the weight (and with it the % of max): cardio, holds, bodyweight work. Shown when absent. */
+  load?: false
   /** A tempo column: plan only, text like "3010". */
   tempo?: true
   /** A time column beside the reps, in seconds or minutes. Only while the sets count reps. */
   time?: 'sec' | 'min'
   /** A distance column, planned and logged. */
   distance?: DistanceUnit
+  /** An RPE column (0–10): planned by the coach, logged by the trainee. */
+  rpe?: true
 }
 
 interface HasSettings {
@@ -43,9 +50,11 @@ export function blockSettings(b: HasSettings): BlockSettings {
     group: typeof s.group === 'string' && s.group ? s.group : undefined,
     measure: s.measure === 'sec' || s.measure === 'min' ? s.measure : undefined,
     percent: s.percent === false ? false : undefined,
+    load: s.load === false ? false : undefined,
     tempo: s.tempo === true ? true : undefined,
     time: s.time === 'sec' || s.time === 'min' ? s.time : undefined,
-    distance: s.distance === 'm' || s.distance === 'yd' ? s.distance : undefined,
+    distance: isDistanceUnit(s.distance) ? s.distance : undefined,
+    rpe: s.rpe === true ? true : undefined,
   }
 }
 
@@ -53,26 +62,32 @@ export const measureOf = (b: HasSettings): Measure => blockSettings(b).measure ?
 export const isTimed = (b: HasSettings) => measureOf(b) !== 'reps'
 export const groupOf = (b: HasSettings) => blockSettings(b).group ?? null
 
-/** The columns an exercise's sets show, besides the set number and the load, which are always there. */
+/** The columns an exercise's sets show, besides the set number, which is always there. */
 export interface SetColumns {
   measure: Measure
-  /** The % of max column. */
+  /** The weight column. */
+  load: boolean
+  /** The % of max column. Never shown without the weight. */
   percent: boolean
   tempo: boolean
   /** The extra time column beside reps, or null. Never shown when the sets already count time. */
   time: 'sec' | 'min' | null
   distance: DistanceUnit | null
+  rpe: boolean
 }
 
 export function columnsOf(b: HasSettings): SetColumns {
   const s = blockSettings(b)
   const measure = s.measure ?? 'reps'
+  const load = s.load !== false
   return {
     measure,
-    percent: s.percent !== false,
+    load,
+    percent: load && s.percent !== false,
     tempo: !!s.tempo,
     time: measure === 'reps' ? (s.time ?? null) : null,
     distance: s.distance ?? null,
+    rpe: !!s.rpe,
   }
 }
 
@@ -80,9 +95,11 @@ export interface SettingsPatch {
   group?: string | null
   measure?: Measure | null
   percent?: boolean | null
+  load?: boolean | null
   tempo?: boolean | null
   time?: 'sec' | 'min' | null
   distance?: DistanceUnit | null
+  rpe?: boolean | null
 }
 
 /** The block's settings with a change applied. `null` (or a default) removes a key; other keys are kept. */
@@ -90,7 +107,10 @@ export function withSettings(b: HasSettings, patch: SettingsPatch): JsonObject {
   const next: JsonObject = { ...(isObject(b.settings) ? b.settings : {}) }
   for (const [key, value] of Object.entries(patch)) {
     const isDefault =
-      value == null || (key === 'measure' && value === 'reps') || (key === 'percent' && value === true) || (key === 'tempo' && value === false)
+      value == null ||
+      (key === 'measure' && value === 'reps') ||
+      ((key === 'percent' || key === 'load') && value === true) ||
+      ((key === 'tempo' || key === 'rpe') && value === false)
     if (isDefault) delete next[key]
     else next[key] = value
   }
@@ -105,18 +125,41 @@ export const toTimeField = (seconds: number | null, measure: Measure) =>
 export const fromTimeField = (value: number | null, measure: Measure) =>
   value == null ? null : Math.max(0, Math.round(measure === 'min' ? value * 60 : value))
 
-const METERS_PER_YARD = 0.9144
-
 /** A stored distance (meters) in the column's unit, to two decimals. */
 export const toDistanceField = (meters: number | null, unit: DistanceUnit) =>
-  meters == null ? null : Math.round((unit === 'yd' ? meters / METERS_PER_YARD : meters) * 100) / 100
+  meters == null ? null : Math.round((meters / METERS_PER[unit]) * 100) / 100
 
 /** A typed distance back to meters. */
 export const fromDistanceField = (value: number | null, unit: DistanceUnit) =>
-  value == null ? null : Math.max(0, Math.round((unit === 'yd' ? value * METERS_PER_YARD : value) * 10000) / 10000)
+  value == null ? null : Math.max(0, Math.round(value * METERS_PER[unit] * 10000) / 10000)
 
 /** "20 yd", "400 m". */
 export const formatDistance = (meters: number, unit: DistanceUnit) => `${toDistanceField(meters, unit)} ${DISTANCE_HEAD[unit]}`
+
+/** A typed RPE: 0–10, to the nearest half. */
+export const normalizeRpe = (value: number | null) => (value == null ? null : Math.min(10, Math.max(0, Math.round(value * 2) / 2)))
+
+/**
+ * How a cardio exercise starts out: counting minutes, with a distance and no weight, so a coach plans a
+ * time, a distance or both. Ergs read in meters; sleds and pools in yards or meters by the person's
+ * unit; runs, rides and the rest in miles or kilometers. A rope or a stair climber is time alone.
+ */
+export function cardioSettings(exerciseName: string, unit: 'kg' | 'lb'): JsonObject {
+  const name = exerciseName.toLowerCase()
+  const imperial = unit === 'lb'
+  const distance: DistanceUnit | null = /rope|stair/.test(name)
+    ? null
+    : /row|erg/.test(name)
+      ? 'm'
+      : /sled|swim/.test(name)
+        ? imperial
+          ? 'yd'
+          : 'm'
+        : imperial
+          ? 'mi'
+          : 'km'
+  return withSettings({ settings: {} }, { measure: 'min', load: false, distance })
+}
 
 /** A typed tempo, tidied: spaces trimmed, "x" for explosive written "X", at most 16 characters. Empty is none. */
 export function normalizeTempo(value: string) {

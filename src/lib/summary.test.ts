@@ -93,6 +93,15 @@ describe('exerciseSummary', () => {
     expect(exerciseSummary({ sets: sled, mode: 'edit', ctx })).toBe('4 sets · 90 lb')
   })
 
+  it('adds a planned RPE every set shares', () => {
+    const sets = Array.from({ length: 3 }, () => set({ target_reps: 5, target_percent: 80, target_rpe: 8 }))
+    expect(exerciseSummary({ sets, mode: 'edit', ctx, rpe: true })).toBe('3 × 5 · 80% @ RPE 8')
+    // Not when the sets differ, nor when the column is off.
+    const ramp = [set({ target_reps: 5, target_rpe: 7 }), set({ target_reps: 5, target_rpe: 8.5 })]
+    expect(exerciseSummary({ sets: ramp, mode: 'edit', ctx, rpe: true })).toBe('2 × 5')
+    expect(exerciseSummary({ sets, mode: 'edit', ctx })).toBe('3 × 5 · 80%')
+  })
+
   it('sums up logged distance by the longest', () => {
     const done = [
       set({ target_distance_m: 20, actual_distance_m: 20, actual_weight_kg: lb(90), completed_at: 'x' }),

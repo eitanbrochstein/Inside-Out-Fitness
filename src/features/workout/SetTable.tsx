@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { ChevronDown, Metronome, Plus, Trophy, X } from 'lucide-react'
+import { Check, ChevronDown, Metronome, Plus, Trophy, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
 import type { BlockWithSets, WorkoutSet } from '@/data/types'
@@ -7,10 +7,12 @@ import { copyPlan, newSetRow } from '@/data/useWorkout'
 import {
   columnsOf,
   DISTANCE_HEAD,
+  DISTANCE_NAME,
   fromDistanceField,
   fromTimeField,
   MEASURE_HEAD,
   MEASURE_NAME,
+  normalizeRpe,
   normalizeTempo,
   toDistanceField,
   toTimeField,
@@ -39,19 +41,21 @@ import { loadContextFor, priorBest, showsLiveRecords, useWorkoutPage } from './c
 const headCls = 'text-micro font-semibold uppercase text-faint'
 
 // The middle columns of a set row, in order. Set number before them, the remove or done button after.
-type EditCol = 'main' | 'time' | 'distance' | 'percent' | 'load' | 'tempo'
-type TrainCol = 'target' | 'weight' | 'main' | 'time' | 'distance'
+type EditCol = 'main' | 'time' | 'distance' | 'percent' | 'load' | 'tempo' | 'rpe'
+type TrainCol = 'target' | 'weight' | 'main' | 'time' | 'distance' | 'rpe'
+
+const when = <C,>(on: unknown, col: C): C[] => (on ? [col] : [])
 
 function editCols(c: SetColumns): EditCol[] {
-  return ['main', ...(c.time ? ['time' as const] : []), ...(c.distance ? ['distance' as const] : []), ...(c.percent ? ['percent' as const] : []), 'load', ...(c.tempo ? ['tempo' as const] : [])]
+  return ['main', ...when(c.time, 'time'), ...when(c.distance, 'distance'), ...when(c.percent, 'percent'), ...when(c.load, 'load'), ...when(c.tempo, 'tempo'), ...when(c.rpe, 'rpe')] as EditCol[]
 }
 function trainCols(c: SetColumns): TrainCol[] {
-  return ['target', 'weight', 'main', ...(c.time ? ['time' as const] : []), ...(c.distance ? ['distance' as const] : [])]
+  return ['target', ...when(c.load, 'weight'), 'main', ...when(c.time, 'time'), ...when(c.distance, 'distance'), ...when(c.rpe, 'rpe')] as TrainCol[]
 }
 
-// Tempo needs room for four characters ("31X1"); a percent and a time rarely run past three.
-const EDIT_WIDTH: Record<EditCol, string> = { main: '1fr', time: '0.95fr', distance: '1fr', percent: '0.9fr', load: '1.25fr', tempo: '1.4fr' }
-const TRAIN_WIDTH: Record<TrainCol, string> = { target: '1.3fr', weight: '1fr', main: '0.8fr', time: '0.8fr', distance: '0.9fr' }
+// Tempo needs room for four characters ("31X1"); a percent, a time and an RPE rarely run past three.
+const EDIT_WIDTH: Record<EditCol, string> = { main: '1fr', time: '0.95fr', distance: '1fr', percent: '0.9fr', load: '1.25fr', tempo: '1.4fr', rpe: '0.9fr' }
+const TRAIN_WIDTH: Record<TrainCol, string> = { target: '1.3fr', weight: '1fr', main: '0.8fr', time: '0.8fr', distance: '0.9fr', rpe: '0.8fr' }
 
 /** A row's grid: fixed ends, flexible middle. More columns sit closer together. */
 function gridStyle<C extends string>(cols: C[], widths: Record<C, string>, first: string, last: string): CSSProperties {
@@ -93,7 +97,10 @@ export function SetTable({ block }: { block: BlockWithSets }) {
     const cols = editCols(columns)
     const grid = { className: cn('grid items-center', gapFor(cols.length)), style: gridStyle(cols, EDIT_WIDTH, '28px', '32px') }
     const head: Record<EditCol, ReactNode> = {
-      main: (
+      main:
+        page.plan !== 'full' ? (
+          <span className={cn(headCls, 'text-center')}>{MEASURE_HEAD[measure]}</span>
+        ) : (
         <button
           type="button"
           onClick={() => page.openColumnsSheet(block)}
@@ -103,12 +110,13 @@ export function SetTable({ block }: { block: BlockWithSets }) {
           {MEASURE_HEAD[measure]}
           <ChevronDown className="size-3" strokeWidth={3} />
         </button>
-      ),
+        ),
       time: <span className={cn(headCls, 'text-center')}>{MEASURE_HEAD[columns.time ?? 'sec']}</span>,
       distance: <span className={cn(headCls, 'text-center')}>{DISTANCE_HEAD[columns.distance ?? 'm']}</span>,
       percent: <span className={cn(headCls, 'text-center')}>{maxHead}</span>,
       load: <span className={cn(headCls, 'truncate text-center')}>{unitHead}</span>,
       tempo: <span className={cn(headCls, 'text-center')}>Tempo</span>,
+      rpe: <span className={cn(headCls, 'text-center')}>RPE</span>,
     }
     return (
       <div>
@@ -137,9 +145,11 @@ export function SetTable({ block }: { block: BlockWithSets }) {
             ))}
           </AnimatePresence>
         </ul>
-        <Button variant="secondary" block className="mt-3" onClick={addSet}>
-          <Plus className="size-[18px]" strokeWidth={2.4} /> Add Set
-        </Button>
+        {page.plan === 'full' && (
+          <Button variant="secondary" block className="mt-3" onClick={addSet}>
+            <Plus className="size-[18px]" strokeWidth={2.4} /> Add Set
+          </Button>
+        )}
       </div>
     )
   }
@@ -152,6 +162,7 @@ export function SetTable({ block }: { block: BlockWithSets }) {
     main: MEASURE_HEAD[measure],
     time: MEASURE_HEAD[columns.time ?? 'sec'],
     distance: DISTANCE_HEAD[columns.distance ?? 'm'],
+    rpe: 'RPE',
   }
   return (
     <div>
@@ -172,7 +183,7 @@ export function SetTable({ block }: { block: BlockWithSets }) {
         ))}
       </ul>
       {sets.length === 0 && (
-        <p className="py-3 text-center text-subhead text-muted">{page.readOnly ? 'No sets planned.' : 'No sets planned. Switch to Edit to add some.'}</p>
+        <p className="py-3 text-center text-subhead text-muted">{page.plan === 'full' ? 'No sets planned. Switch to Edit to add some.' : 'No sets planned.'}</p>
       )}
     </div>
   )
@@ -200,13 +211,16 @@ function SetRowEdit({
   cols: EditCol[]
   grid: Grid
 }) {
-  const { actions, isTemplate } = useWorkoutPage()
+  const { actions, isTemplate, plan } = useWorkoutPage()
   const update = (patch: Parameters<typeof actions.updateSet.mutate>[0]['patch']) => actions.updateSet.mutate({ id: set.id, patch })
   const planned = plannedLoadKg(set, ctx)
   const percent = isPercentSet(set)
   const { measure } = columns
   const dense = denseField(cols.length)
   const n = index + 1
+  // A coach adjusting a workout the client is training changes only the sets not yet logged.
+  const live = plan === 'sets'
+  const locked = live && !!set.completed_at
 
   const setPercent = (value: number | null) => {
     if (value == null || value <= 0) {
@@ -215,6 +229,11 @@ function SetRowEdit({
       return
     }
     const pct = Math.min(value, 150)
+    if (live) {
+      // A set logged and then undone may still hold what it froze: the new % is frozen when it's logged again.
+      update({ target_percent: pct, target_weight_kg: null, basis_max_kg: null, prescribed_load_kg: null })
+      return
+    }
     // A frozen set recalculates from the max it was frozen with, never the current one.
     const prescribed = set.basis_max_kg != null ? (percentLoad({ ...ctx, maxKg: set.basis_max_kg, percent: pct })?.kg ?? null) : null
     update({ target_percent: pct, target_weight_kg: null, prescribed_load_kg: prescribed })
@@ -222,6 +241,7 @@ function SetRowEdit({
 
   const setLoad = (value: number | null) =>
     update({ target_weight_kg: value == null ? null : fromDisplay(value, ctx.unit), target_percent: null, basis_max_kg: null, prescribed_load_kg: null })
+
 
   const remove = () => {
     actions.deleteSet.mutate(set)
@@ -237,6 +257,7 @@ function SetRowEdit({
           decimals={false}
           value={set.target_reps}
           placeholder="–"
+          disabled={locked}
           onCommit={(v) => update({ target_reps: v })}
           className={dense}
         />
@@ -247,6 +268,7 @@ function SetRowEdit({
           decimals={measure === 'min'}
           value={toTimeField(set.target_seconds, measure)}
           placeholder="–"
+          disabled={locked}
           onCommit={(v) => update({ target_seconds: fromTimeField(v, measure) })}
           className={dense}
         />
@@ -258,6 +280,7 @@ function SetRowEdit({
         decimals={columns.time === 'min'}
         value={toTimeField(set.target_seconds, columns.time)}
         placeholder="–"
+        disabled={locked}
         onCommit={(v) => update({ target_seconds: fromTimeField(v, columns.time!) })}
         className={dense}
       />
@@ -265,9 +288,10 @@ function SetRowEdit({
     distance: columns.distance && (
       <NumberField
         key={`distance-${columns.distance}`}
-        aria-label={`Set ${n} distance in ${columns.distance === 'yd' ? 'yards' : 'meters'}`}
+        aria-label={`Set ${n} distance in ${DISTANCE_NAME[columns.distance].toLowerCase()}`}
         value={toDistanceField(set.target_distance_m, columns.distance)}
         placeholder="–"
+        disabled={locked}
         onCommit={(v) => update({ target_distance_m: fromDistanceField(v, columns.distance!) })}
         className={dense}
       />
@@ -277,6 +301,7 @@ function SetRowEdit({
         aria-label={`Set ${n} percent of max`}
         value={set.target_percent}
         placeholder="–"
+        disabled={locked}
         onCommit={setPercent}
         className={cn(dense, !percent && 'text-faint')}
       />
@@ -286,11 +311,24 @@ function SetRowEdit({
         aria-label={`Set ${n} load`}
         value={show(planned, ctx)}
         placeholder={percent ? (isTemplate ? 'auto' : '—') : '–'}
+        disabled={locked}
         onCommit={setLoad}
         className={cn('font-semibold', dense, percent && 'border-transparent bg-transparent bg-none shadow-none')}
       />
     ),
-    tempo: <TempoField aria-label={`Set ${n} tempo`} value={set.target_tempo} onCommit={(t) => update({ target_tempo: t })} className={dense} />,
+    tempo: (
+      <TempoField aria-label={`Set ${n} tempo`} value={set.target_tempo} disabled={locked} onCommit={(t) => update({ target_tempo: t })} className={dense} />
+    ),
+    rpe: (
+      <NumberField
+        aria-label={`Set ${n} RPE`}
+        value={set.target_rpe}
+        placeholder="–"
+        disabled={locked}
+        onCommit={(v) => update({ target_rpe: normalizeRpe(v) })}
+        className={dense}
+      />
+    ),
   }
 
   return (
@@ -301,14 +339,20 @@ function SetRowEdit({
           {cell[c]}
         </span>
       ))}
-      <button
-        type="button"
-        aria-label={`Remove set ${n}`}
-        onClick={remove}
-        className="flex size-8 items-center justify-center rounded-full text-faint transition active:scale-90 active:bg-(--glass-press)"
-      >
-        <X className="size-4" />
-      </button>
+      {plan === 'full' ? (
+        <button
+          type="button"
+          aria-label={`Remove set ${n}`}
+          onClick={remove}
+          className="flex size-8 items-center justify-center rounded-full text-faint transition active:scale-90 active:bg-(--glass-press)"
+        >
+          <X className="size-4" />
+        </button>
+      ) : locked ? (
+        <Check aria-label={`Set ${n} logged`} className="mx-auto size-4 text-success" strokeWidth={2.8} />
+      ) : (
+        <span />
+      )}
     </div>
   )
 }
@@ -318,21 +362,29 @@ function TempoField({
   value,
   onCommit,
   className,
+  disabled,
   'aria-label': ariaLabel,
 }: {
   value: string | null
   onCommit: (value: string | null) => void
   className?: string
+  disabled?: boolean
   'aria-label': string
 }) {
   const [draft, setDraft] = useState(value ?? '')
   const [focused, setFocused] = useState(false)
+  const [edited, setEdited] = useState(false)
   const [synced, setSynced] = useState(value)
   if (!focused && value !== synced) {
     setSynced(value)
     setDraft(value ?? '')
   }
+  // Like NumberField: only a typed change commits, so passing through never writes back a stale value.
   const commit = () => {
+    if (!edited) {
+      setDraft(value ?? '')
+      return
+    }
     const next = normalizeTempo(draft)
     setDraft(next ?? '')
     if (next !== value) onCommit(next)
@@ -349,20 +401,29 @@ function TempoField({
       enterKeyHint="done"
       maxLength={16}
       placeholder="–"
+      disabled={disabled}
       value={draft}
-      onChange={(e) => setDraft(e.target.value)}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        setEdited(true)
+      }}
       onFocus={(e) => {
         setFocused(true)
+        setEdited(false)
         e.target.select()
       }}
       onBlur={() => {
         setFocused(false)
+        setEdited(false)
         commit()
       }}
       onKeyDown={(e) => {
         if (e.key === 'Enter') e.currentTarget.blur()
       }}
-      className={cn('glass-field h-11 w-full min-w-0 rounded-field px-2 text-center tabular-nums', className)}
+      className={cn(
+        'glass-field h-11 w-full min-w-0 rounded-field px-2 text-center tabular-nums disabled:border-transparent disabled:bg-transparent disabled:bg-none disabled:shadow-none',
+        className,
+      )}
     />
   )
 }
@@ -392,8 +453,13 @@ function SetRowTrain({
   const { actions, doc, readOnly } = page
   const stats = block.exercise_id ? page.stats.get(block.exercise_id) : undefined
   const planned = plannedLoadKg(set, ctx)
+  // On a coach's plan the weight is theirs: it's logged as planned. A set they left without one takes what was lifted.
+  const weightFixed = page.log === 'coach' && planned != null
   const hintKg = planned ?? stats?.last_weight_kg ?? null
   const done = !!set.completed_at
+  // Sets are checked off once the workout has been started with its Start button; until then the check
+  // only points there. The fields stay open, so weights can be filled in ahead of time.
+  const locked = !done && doc.status === 'planned'
   const bodyweight = block.exercise?.equipment === 'bodyweight'
   const dense = denseField(cols.length)
   const n = index + 1
@@ -416,7 +482,6 @@ function SetRowTrain({
       update({ completed_at: null })
       return
     }
-    if (doc.status === 'planned') actions.updateWorkout.mutate({ status: 'in_progress', started_at: new Date().toISOString() })
     // A timed set logs its time; reps stay untouched, so they never count toward reps or records. The
     // optional time and distance columns log alongside, from the plan unless something else was typed.
     const logged = {
@@ -464,8 +529,8 @@ function SetRowTrain({
     weight: (
       <NumberField
         aria-label={`Set ${n} weight`}
-        disabled={readOnly}
-        value={show(set.actual_weight_kg, ctx)}
+        disabled={readOnly || weightFixed}
+        value={show(weightFixed ? (set.actual_weight_kg ?? planned) : set.actual_weight_kg, ctx)}
         placeholder={hintKg != null ? formatNumber(toDisplay(hintKg, ctx.unit)) : bodyweight ? 'BW' : '–'}
         onCommit={(v) => update({ actual_weight_kg: v == null ? null : fromDisplay(v, ctx.unit) })}
         className={cn('font-semibold', dense)}
@@ -509,11 +574,22 @@ function SetRowTrain({
     distance: columns.distance && (
       <NumberField
         key={`distance-${columns.distance}`}
-        aria-label={`Set ${n} distance done, in ${columns.distance === 'yd' ? 'yards' : 'meters'}`}
+        aria-label={`Set ${n} distance done, in ${DISTANCE_NAME[columns.distance].toLowerCase()}`}
         disabled={readOnly}
         value={toDistanceField(set.actual_distance_m, columns.distance)}
         placeholder={set.target_distance_m != null ? String(toDistanceField(set.target_distance_m, columns.distance)) : '–'}
         onCommit={(v) => update({ actual_distance_m: fromDistanceField(v, columns.distance!) })}
+        className={cn('font-semibold', dense)}
+      />
+    ),
+    // How hard the set felt. Left for the trainee to fill in: it isn't copied from the plan.
+    rpe: (
+      <NumberField
+        aria-label={`Set ${n} RPE`}
+        disabled={readOnly}
+        value={set.actual_rpe}
+        placeholder={set.target_rpe != null ? formatNumber(set.target_rpe) : '–'}
+        onCommit={(v) => update({ actual_rpe: normalizeRpe(v) })}
         className={cn('font-semibold', dense)}
       />
     ),
@@ -553,14 +629,19 @@ function SetRowTrain({
         type="button"
         aria-label={done ? `Undo set ${n}` : `Complete set ${n}`}
         aria-pressed={done}
+        aria-disabled={locked || undefined}
         disabled={readOnly}
-        onClick={toggleDone}
+        onClick={locked ? page.promptStart : toggleDone}
         className="flex size-11 items-center justify-center"
       >
         <motion.span
           animate={done ? { scale: [1, 1.18, 1] } : { scale: 1 }}
           transition={{ duration: 0.3, ease }}
-          className={cn('flex size-9 items-center justify-center rounded-full', done ? 'glass-tint' : 'glass-field')}
+          className={cn(
+            'flex size-9 items-center justify-center rounded-full transition-opacity',
+            done ? 'glass-tint' : 'glass-field',
+            locked && !readOnly && 'opacity-40',
+          )}
         >
           {/* The check draws itself in as the set is logged. */}
           <svg viewBox="0 0 24 24" className="size-5" aria-hidden>

@@ -27,8 +27,8 @@ export const exercisesAndMaxes: Topic = {
           />
           <Bullets>
             <li>
-              Search by name, or narrow it with the category chips: <B>All</B>, Legs, Chest, Back, Shoulders, Arms, Core, Full body and
-              Other.
+              Search by name, or narrow it with the category chips: <B>All</B>, Legs, Chest, Back, Shoulders, Arms, Core, Full body, Cardio
+              and Other. A Cardio exercise added to a workout counts minutes and distance instead of reps and weight.
             </li>
             <li>
               <M n={1} /> <Ui icon={Calculator} label="1RM calculator" /> opens the{' '}

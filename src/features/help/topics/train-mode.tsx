@@ -13,19 +13,26 @@ export const trainMode: Topic = {
     {
       id: 'start-training',
       title: 'Starting a session',
-      keywords: 'train mode begin start lifting clock timer awake screen',
+      keywords: 'train mode begin start workout button lifting clock timer awake screen dimmed check not started',
       body: (
         <>
           <p>
             Open the workout and flip the switch at the top to <Ui>Train</Ui>. The first exercise you haven't finished opens by itself.
+            When you're ready to begin, tap <Ui>Start workout</Ui> at the bottom <M n={5} />.
           </p>
           <Shot
             name="train-mode"
             alt="A workout in Train mode with the first exercise open and empty check buttons"
-            caption={<><K n={1}>The plan</K>, <K n={2}>what you lifted</K>, <K n={3}>the check</K>, <K n={4}>the session</K>, <K n={5}>Finish</K></>}
+            caption={<><K n={1}>The plan</K>, <K n={2}>what you lifted</K>, <K n={3}>the check</K>, <K n={4}>the session</K>, <K n={5}>Start</K></>}
           />
           <Bullets>
-            <li>Switching to Train doesn't record anything. The session starts, and its clock with it, when you log your first set.</li>
+            <li>
+              Switching to Train doesn't record anything. The session starts, and its clock with it, when you tap <Ui>Start workout</Ui>.
+              Until then the checks are dimmed, but you can fill in weights and reps ahead of time.
+            </li>
+            <li>
+              <Ui>Start workout</Ui> on the Home screen opens the workout straight in Train.
+            </li>
             <li>The screen stays on while you're training your own workout, so it won't lock between sets.</li>
           </Bullets>
         </>
@@ -34,7 +41,7 @@ export const trainMode: Topic = {
     {
       id: 'logging-sets',
       title: 'Logging sets',
-      keywords: 'log set complete check weight reps target hint differs from plan amber dot undo distance time tempo',
+      keywords: 'log set complete check weight reps target hint differs from plan amber dot undo distance time tempo rpe effort coach plan locked',
       body: (
         <>
           <Steps>
@@ -53,16 +60,22 @@ export const trainMode: Topic = {
           <Bullets>
             <li>Tapping the check again un-logs the set.</li>
             <li>
-              <M n={4} /> The strip above the button shows <Ui icon={Timer}>time</Ui> since your first set, a progress bar and how many sets
+              <M n={4} /> The strip above the button shows <Ui icon={Timer}>time</Ui> since you started, a progress bar and how many sets
               are done.
             </li>
             <li>A set you logged differently from the plan gets an amber dot, and its target turns amber.</li>
             <li>
-              An exercise with a <B>Time</B> or <B>Distance</B> column logs those too, planned values in faint text like the rest. A{' '}
-              <B>Tempo</B> shows under the target.{' '}
+              An exercise with a <B>Time</B>, <B>Distance</B> or <B>RPE</B> column logs those too, planned values in faint text like the rest.
+              RPE is how hard the set felt, 0 to 10, and it's left for you to fill in. A <B>Tempo</B> shows under the target.{' '}
               <See topic="building-a-workout" section="columns">
                 Columns
               </See>
+            </li>
+            <li>
+              On a workout your coach planned, the weights are theirs: each set logs the weight they set, and you fill in the reps (and any
+              time, distance or RPE). A set they left without a weight takes what you lifted. If they change a set while you train, your
+              screen updates by itself.{' '}
+              <See topic="training-with-a-coach">Training with a coach</See>
             </li>
           </Bullets>
           <Detail
@@ -105,7 +118,7 @@ export const trainMode: Topic = {
       body: (
         <>
           <p>
-            When you're done, tap <Ui>Finish workout</Ui> <M n={5} />. A summary shows your time, sets, volume and any records:
+            When you're done, tap <Ui>Finish workout</Ui>, in the place of <Ui>Start workout</Ui>. A summary shows your time, sets, volume and any records:
           </p>
           <Detail name="finish-sheet" alt="The Finish workout sheet: 52 minutes, 9 of 9 sets, 6K lb and a Bench Press record" />
           <Bullets>

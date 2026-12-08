@@ -8,12 +8,25 @@ import type { SummaryMode } from '@/lib/summary'
 
 export type Mode = 'edit' | 'train'
 
+/**
+ * How much of the plan you can change: all of it; only the targets of sets not yet logged (a coach while
+ * the client trains); or none (a client on their coach's plan, or a coach reading).
+ */
+export type PlanAccess = 'full' | 'sets' | 'none'
+/**
+ * What you can log: everything; everything but a weight the coach set (a client on their coach's plan);
+ * or nothing (a coach).
+ */
+export type LogAccess = 'full' | 'coach' | 'none'
+
 export interface WorkoutPageState {
   doc: WorkoutDoc
   actions: WorkoutActions
   mode: Mode
-  /** A coach viewing a client's workout they can't change (not theirs to plan, or already started). */
+  /** Someone else's workout that you only read, apart from what `plan` allows (a coach, mid-session). */
   readOnly: boolean
+  plan: PlanAccess
+  log: LogAccess
   /** Templates (saved workouts) have no owner max: percent sets resolve when a copy is started or assigned. */
   isTemplate: boolean
   /** Coaches call saved workouts templates and assign them to clients. */
@@ -38,6 +51,10 @@ export interface WorkoutPageState {
   /** Picks an exercise to pair with `block`: added below its superset, or making one with it. */
   addPaired: (block: BlockWithSets) => void
   deleteBlockWithUndo: (block: BlockWithSets) => void
+  /** Starts a planned workout: its clock runs from now, and its sets can be checked off. */
+  startWorkout: () => void
+  /** A set's check tapped before the workout was started: points to the Start button. */
+  promptStart: () => void
 }
 
 export const WorkoutPageContext = createContext<WorkoutPageState | null>(null)

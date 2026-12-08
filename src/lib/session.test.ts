@@ -1,5 +1,15 @@
 import { describe, expect, test } from 'vitest'
-import { blockRecords, formatClock, formatDuration, sessionRecords, sessionTotals, setRecordKind, setVolumeKg, type SessionSet } from './session'
+import {
+  blockRecords,
+  formatClock,
+  formatDuration,
+  participantProgress,
+  sessionRecords,
+  sessionTotals,
+  setRecordKind,
+  setVolumeKg,
+  type SessionSet,
+} from './session'
 
 const set = (position: number, weight: number | null, reps: number | null, done = true): SessionSet => ({
   id: `s${position}`,
@@ -13,6 +23,23 @@ test('setVolumeKg doubles per-hand loads and ignores bodyweight', () => {
   expect(setVolumeKg(100, 5, false)).toBe(500)
   expect(setVolumeKg(30, 10, true)).toBe(600)
   expect(setVolumeKg(null, 12, false)).toBe(0)
+})
+
+test('participantProgress: sets done, the exercise under way, and the last set logged', () => {
+  const at = (s: SessionSet, completed_at: string | null) => ({ ...s, completed_at })
+  const squat = { type: 'exercise', exercise: { load_basis: 'total' }, workout_sets: [at(set(0, 100, 5), '2026-10-19T10:00:00Z'), at(set(1, 100, 5), '2026-10-19T10:04:00Z')] }
+  const bench = { type: 'exercise', exercise: { load_basis: 'total' }, workout_sets: [at(set(0, 80, 8), '2026-10-19T10:09:00Z'), at(set(1, 80, 8), null)] }
+  const row = { type: 'exercise', exercise: { load_basis: 'total' }, workout_sets: [at(set(0, 60, 10), null)] }
+  const p = participantProgress([{ type: 'text', exercise: null, workout_sets: [] }, squat, bench, row])
+  expect([p.setsDone, p.setsTotal]).toEqual([3, 5])
+  expect(p.current).toBe(bench)
+  expect(p.last?.block).toBe(bench)
+  expect(p.last?.set.actual_weight_kg).toBe(80)
+
+  const fresh = participantProgress([row])
+  expect(fresh.current).toBe(row)
+  expect(fresh.last).toBeNull()
+  expect(participantProgress([squat]).current).toBeNull()
 })
 
 test('sessionTotals counts logged sets only', () => {

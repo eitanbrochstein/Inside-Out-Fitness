@@ -7,11 +7,12 @@ describe('normalizeTheme', () => {
     expect(normalizeTheme('light')).toBe('daylight')
   })
 
-  test('keeps system and known themes; anything else is Midnight', () => {
+  test('keeps system and known themes; anything else is Spruce, the default', () => {
     expect(normalizeTheme('system')).toBe('system')
     expect(normalizeTheme('chalk')).toBe('chalk')
-    expect(normalizeTheme('neon')).toBe('midnight')
-    expect(normalizeTheme(null)).toBe('midnight')
+    expect(normalizeTheme('midnight')).toBe('midnight')
+    expect(normalizeTheme('neon')).toBe('spruce')
+    expect(normalizeTheme(null)).toBe('spruce')
   })
 })
 
@@ -22,13 +23,14 @@ test('normalizeAccent falls back to the theme’s own', () => {
 })
 
 test('resolveTheme follows the OS for system', () => {
-  expect(resolveTheme('system', true)).toBe('midnight')
-  expect(resolveTheme('system', false)).toBe('daylight')
+  expect(resolveTheme('system', true)).toBe('spruce')
+  expect(resolveTheme('system', false)).toBe('linen')
   expect(resolveTheme('ember', false)).toBe('ember')
 })
 
 test('resolveAccent uses the theme’s own unless one is chosen', () => {
   expect(resolveAccent('theme', 'carbon')).toBe('volt')
   expect(resolveAccent('theme', 'chalk')).toBe('emerald')
+  expect(resolveAccent('theme', 'spruce')).toBe('sage')
   expect(resolveAccent('violet', 'carbon')).toBe('violet')
 })

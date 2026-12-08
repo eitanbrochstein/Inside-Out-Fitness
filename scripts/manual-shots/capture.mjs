@@ -302,7 +302,7 @@ const scenes = [
           page.getByLabel('Set 1 weight'),
           page.getByRole('button', { name: 'Complete set 1' }),
           page.getByLabel('Sets done', { exact: true }),
-          page.getByRole('button', { name: 'Finish workout' }),
+          page.getByRole('button', { name: 'Start workout' }),
         ],
       })
     },
@@ -498,6 +498,7 @@ const scenes = [
     async run(page) {
       await openTodaysWorkout(page)
       await workoutMode(page, 'Train').click()
+      await page.getByRole('button', { name: 'Start workout' }).click()
       await sleep(400)
       const bench = page.locator('[id^="block-"]').filter({ hasText: 'Bench Press' }).first()
       // Heavier than any set in the history on the last one, so it's a record; one rep short on the

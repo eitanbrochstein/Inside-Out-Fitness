@@ -126,7 +126,7 @@ export function NotificationSettings({ isCoach }: { isCoach: boolean }) {
         {isCoach && (
           <Toggle
             label="Client activity"
-            hint="A client finishes a workout you assigned, joins with your invite, or ends coaching."
+            hint="A client finishes or skips a workout you assigned, stops your program, joins with your invite, or ends coaching."
             checked={prefs.client_activity}
             onChange={(client_activity) => update.mutate({ client_activity })}
           />

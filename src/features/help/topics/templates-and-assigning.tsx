@@ -90,13 +90,13 @@ export const templatesAndAssigning: Topic = {
     },
     {
       id: 'edit-until-started',
-      title: 'Editing until they start',
-      keywords: 'edit assigned workout read only started remove assignment',
+      title: 'Editing what you assigned',
+      keywords: 'edit assigned workout read only started remove assignment live in progress change weight reps while training watch',
       body: (
         <>
           <p>
-            A workout you assigned stays yours to change, including its title, date, notes, exercises and sets, until the client logs their
-            first set. The page says so: "You can change this until Alex starts it."
+            A workout you assigned stays yours to change, including its title, date, notes, exercises and sets, until the client starts
+            it. The page says so: "You can change this until Alex starts it."
           </p>
           <Shot name="coach-edit-assigned" alt="An assigned workout the client hasn't started, still editable by the coach" />
           <Bullets>
@@ -106,8 +106,17 @@ export const templatesAndAssigning: Topic = {
             <li>
               <B>Remove assignment…</B> in its menu takes it back, as long as they haven't started.
             </li>
-            <li>Once they start, it becomes read-only for you. If you were mid-edit, you'll see a message saying so.</li>
+            <li>
+              The client logs it: they fill in reps, and each set logs the weight you set. They can move it to another day or skip it, but
+              not change its exercises, sets or weights.
+            </li>
           </Bullets>
+          <p>
+            <B>While they train it</B>, open it to watch their sets come in live. Switch to <Ui>Edit</Ui> to change the weights and reps
+            (and any other planned values) of the sets they haven't logged yet; their screen updates straight away. Logged sets, the
+            exercises and the notes stay as they are.
+          </p>
+          <Note>Once they finish, the workout is read-only for you. Comment on it, or adjust their next one.</Note>
           <Tip>
             Plan ahead with templates and{' '}
             <See topic="saved-and-programs" section="programs">

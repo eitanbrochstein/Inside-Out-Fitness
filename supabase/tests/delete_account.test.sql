@@ -1,7 +1,7 @@
 -- Deleting an account: everything of yours goes, and what other people rely on stays.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(30);
+select plan(32);
 
 -- C = coach, A = their client, S = a stranger.
 insert into auth.users (instance_id, id, aud, role, email) values
@@ -37,10 +37,13 @@ select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
 insert into public.exercises (id, name, category, equipment, load_basis) values
   ('c1000000-0000-4000-8000-000000000001', 'Coach Press', 'Chest', 'dumbbell', 'per_hand'),
   ('c1000000-0000-4000-8000-000000000002', 'Coach Row', 'Back', 'cable', 'total');
+-- And a one-off: typed into the template, kept out of the coach's exercise lists.
+insert into public.exercises (id, name, one_off) values ('c1000000-0000-4000-8000-000000000003', 'Banded Pull', true);
 insert into public.workouts (id, kind, title) values ('c2000000-0000-4000-8000-000000000001', 'template', 'Push day');
 insert into public.workout_blocks (id, workout_id, type, exercise_id, notes) values
   ('c3000000-0000-4000-8000-000000000001', 'c2000000-0000-4000-8000-000000000001', 'exercise', 'c1000000-0000-4000-8000-000000000001', 'press'),
-  ('c3000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000001', 'exercise', 'c1000000-0000-4000-8000-000000000002', 'row');
+  ('c3000000-0000-4000-8000-000000000002', 'c2000000-0000-4000-8000-000000000001', 'exercise', 'c1000000-0000-4000-8000-000000000002', 'row'),
+  ('c3000000-0000-4000-8000-000000000003', 'c2000000-0000-4000-8000-000000000001', 'exercise', 'c1000000-0000-4000-8000-000000000003', 'pull');
 insert into public.workout_sets (block_id, target_reps) values ('c3000000-0000-4000-8000-000000000001', 5);
 insert into public.programs (id, title, week_count) values ('c4000000-0000-4000-8000-000000000001', 'Block', 1);
 insert into public.workouts (id, kind, title, program_id, program_day)
@@ -103,6 +106,12 @@ select results_eq(
   $$ select name, category, equipment, load_basis from public.exercises where id = pg_temp.block_exercise('press') $$,
   $$ values ('Coach Press'::text, 'Chest'::text, 'dumbbell'::text, 'per_hand'::text) $$,
   'an exact copy, so loads still work the same');
+select is((select one_off from public.exercises where id = pg_temp.block_exercise('press')), false,
+  'an exercise is listed unless it was made a one-off');
+select results_eq(
+  $$ select owner_id, name, one_off from public.exercises where id = pg_temp.block_exercise('pull') $$,
+  $$ values ('aaaaaaaa-0000-4000-8000-0000000000a0'::uuid, 'Banded Pull'::text, true) $$,
+  'the client''s copy of the coach''s one-off stays a one-off');
 select is(pg_temp.block_exercise('row'), 'a1000000-0000-4000-8000-000000000002'::uuid,
   'a client who already has an exercise by that name keeps using theirs');
 select is((select count(*) from public.exercises where owner_id = 'aaaaaaaa-0000-4000-8000-0000000000a0' and lower(name) = 'coach row'), 1::bigint,

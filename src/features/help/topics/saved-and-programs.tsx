@@ -112,6 +112,10 @@ export const savedAndPrograms: Topic = {
               To stop it, use the program's banner on the plan: <Ui icon={Ellipsis} label="actions" /> → <B>Stop program…</B>. It takes the
               workouts you haven't started off the plan and keeps the ones you've done.
             </li>
+            <li>
+              To miss a single day instead, the same menu's <B>Skip a day…</B> takes one of the program's workouts off the plan and leaves the
+              rest running.
+            </li>
             <li>Deleting a program doesn't touch the workouts it already put on your plan.</li>
           </Bullets>
         </>

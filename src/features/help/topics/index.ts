@@ -6,6 +6,7 @@ import { exercisesAndMaxes } from './exercises-and-maxes'
 import { faq } from './faq'
 import { gettingStarted } from './getting-started'
 import { homeAndNavigation } from './home-and-navigation'
+import { liveSessions } from './live-sessions'
 import { notifications } from './notifications'
 import { oneRepMaxCalculator } from './one-rep-max-calculator'
 import { percentagesAndLoads } from './percentages-and-loads'
@@ -41,6 +42,7 @@ export const TOPICS: Topic[] = [
   becomingACoach,
   clientsAndInvites,
   templatesAndAssigning,
+  liveSessions,
   trainingWithACoach,
   notifications,
   settingsAndAppearance,

@@ -9,8 +9,8 @@ insert into auth.users (instance_id, id, aud, role, email) values
 select set_config('request.jwt.claims', json_build_object('sub', 'aaaaaaaa-0000-4000-8000-0000000000a0', 'role', 'authenticated')::text, true);
 set local role authenticated;
 
-select results_eq($$ select theme, accent, glass from public.profiles $$, $$ values ('midnight', 'theme', true) $$,
-  'new profiles start on Midnight with its own accent and glass on');
+select results_eq($$ select theme, accent, glass from public.profiles $$, $$ values ('spruce', 'theme', true) $$,
+  'new profiles start on Spruce with its own accent and glass on');
 select lives_ok($$ update public.profiles set theme = 'chalk', accent = 'rose', glass = false $$, 'the owner picks a theme, accent and solid surfaces');
 select lives_ok($$ update public.profiles set theme = 'system' $$, 'System is still a choice');
 select throws_ok($$ update public.profiles set theme = 'Neon Pink!' $$, '23514', null, 'theme ids are lowercase words');

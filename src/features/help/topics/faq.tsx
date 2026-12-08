@@ -57,13 +57,28 @@ export const faq: Topic = {
     },
     {
       id: 'read-only',
-      title: 'Coaches: "…started this workout, so it\'s read-only now"',
-      keywords: 'coach edit assigned read only started',
+      title: 'Coaches: "…started this workout" or "…already logged that set"',
+      keywords: 'coach edit assigned read only started logged set',
       body: (
         <p>
-          Your client logged a set, so the workout is now theirs. Comment on it instead, or adjust their next one.{' '}
+          Your client started the workout, so it's under way. From then on you can change only the sets they haven't logged, in Edit; the
+          set you were changing had just been logged. Comment on it instead, or adjust the next set.{' '}
           <See topic="templates-and-assigning" section="edit-until-started">
-            Editing until they start
+            Editing what you assigned
+          </See>
+        </p>
+      ),
+    },
+    {
+      id: 'coach-plan',
+      title: "Clients: why can't I change the weight?",
+      keywords: 'client coach plan locked weight sets exercises edit',
+      body: (
+        <p>
+          On a workout from your coach, the plan is theirs: you log the reps, and each set logs the weight they set. Ask in the comments if
+          something needs changing. You can still move it to another day or skip it.{' '}
+          <See topic="training-with-a-coach" section="assigned-workouts">
+            Workouts from your coach
           </See>
         </p>
       ),

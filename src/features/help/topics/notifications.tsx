@@ -77,18 +77,19 @@ export const notifications: Topic = {
     {
       id: 'coaching',
       title: 'Coach and client updates',
-      keywords: 'coach notifications comments client activity new workout program ending planning reminder missed workout ended coaching',
+      keywords: 'coach notifications comments client activity new workout program ending planning reminder missed workout ended coaching skipped stopped',
       body: (
         <Bullets>
           <li>
-            <B>From your coach</B>: a new workout or program on your plan. A program sends one message, not one per workout.
+            <B>From your coach</B>: a new workout or program on your plan, and an invitation when they go live with you. A program sends
+            one message, not one per workout.
           </li>
           <li>
             <B>Comments</B>: a reply on a workout from your coach (or, for coaches, from a client).
           </li>
           <li>
-            <B>Client activity</B> (coaches only): a client finished a workout you assigned, joined with your invite, or ended coaching
-            with you.
+            <B>Client activity</B> (coaches only): a client finished or skipped a workout you assigned, stopped a program you started for
+            them, joined with your invite, or ended coaching with you.
           </li>
           <li>
             <B>Planning reminders</B> (coaches only): two weeks before a program you started for a client ends, if nothing you planned comes

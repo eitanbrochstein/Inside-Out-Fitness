@@ -37,14 +37,17 @@ export function ExerciseBlock({ block, embedded, tag }: { block: BlockWithSets; 
   // An accessory with its % column off doesn't ask for a max, unless a set still uses one.
   const showMax = !page.isTemplate && (hasPercent || (columns.percent && shownMaxKg != null))
   const perHand = block.exercise?.load_basis === 'per_hand'
+  // The exercise's ⋯ (columns, swap, pair, remove) is for whoever owns the plan.
+  const planning = page.mode === 'edit' && page.plan === 'full'
 
   const summary = exerciseSummary({
     sets,
     mode: page.summaryMode,
     ctx,
-    lastPerformedKg: page.isTemplate ? null : (stats?.last_weight_kg ?? null),
+    lastPerformedKg: page.isTemplate || !columns.load ? null : (stats?.last_weight_kg ?? null),
     measure,
     distance: columns.distance,
+    rpe: columns.rpe,
   })
   // A timed exercise's history is its times; with none logged yet there's nothing to show.
   const showStats = !!stats && (measure === 'reps' || stats.last_seconds != null)
@@ -74,13 +77,13 @@ export function ExerciseBlock({ block, embedded, tag }: { block: BlockWithSets; 
               {allDone && <Check className="size-3.5 text-accent" strokeWidth={3} />}
             </ProgressRing>
           )}
-          {!(open && page.mode === 'edit') && (
+          {!(open && planning) && (
             <motion.span animate={{ rotate: open ? 90 : 0 }} transition={{ duration: 0.25, ease }} className="shrink-0 pr-2 text-faint">
               <ChevronRight className="size-5" />
             </motion.span>
           )}
         </button>
-        {open && page.mode === 'edit' && (
+        {open && planning && (
           <IconButton aria-label="Exercise actions" className="mr-1" onClick={() => page.openBlockActions(block)}>
             <Ellipsis className="size-5" />
           </IconButton>

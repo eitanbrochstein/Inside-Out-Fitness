@@ -58,6 +58,8 @@ export function addMonths(month: string, n: number) {
 
 interface Placeable {
   status: string
+  /** A workout in a coach's live session. */
+  live_session_id?: string | null
   scheduled_for: string | null
   scheduled_time?: string | null
   completed_at: string | null
@@ -91,11 +93,15 @@ export function placeOnDays<T extends Placeable>(items: T[], days: string[]): Ma
 export const isMissed = (w: Placeable, today: string) => w.status === 'planned' && !!w.scheduled_for && w.scheduled_for < today
 
 /**
- * The workout to do next, from the planned and under-way ones: one under way, else today's or the next
- * upcoming, else an unscheduled one, else the most recently missed.
+ * The workout to do next, from the planned and under-way ones: one in a coach's live session (under way,
+ * else waiting to start), else one under way, else today's or the next upcoming, else an unscheduled one,
+ * else the most recently missed.
  */
 export function pickUpNext<T extends Placeable>(current: T[], today: string): T | undefined {
-  const live = current.find((w) => w.status === 'in_progress')
+  const live =
+    current.find((w) => w.live_session_id && w.status === 'in_progress') ??
+    current.find((w) => w.live_session_id && w.status === 'planned') ??
+    current.find((w) => w.status === 'in_progress')
   if (live) return live
   const byDate = [...current].sort((a, b) => (a.scheduled_for ?? '').localeCompare(b.scheduled_for ?? '') || a.created_at.localeCompare(b.created_at))
   return (

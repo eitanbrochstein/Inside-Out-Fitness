@@ -90,7 +90,7 @@ export const buildingAWorkout: Topic = {
     {
       id: 'blocks',
       title: 'Text blocks and exercise blocks',
-      keywords: 'add exercise block text block warm-up heading picker search create custom',
+      keywords: 'add exercise block text block warm-up heading picker search create custom one-off one off missing add sets',
       body: (
         <>
           <p>
@@ -105,6 +105,15 @@ export const buildingAWorkout: Topic = {
             <li>
               An <B>exercise block</B> opens <B>Add exercise</B>. Search, or browse <B>Your exercises</B> and the categories. If what you type
               isn't there, <Ui>Create "…"</Ui> adds it as your own exercise.
+            </li>
+            <li>
+              Or tap <Ui>Add "…" as a one-off</Ui> to use the name in this workout only. It gets sets like any exercise but stays out of
+              your exercises. It still keeps its <B>Last</B> and <B>Best</B>, so typing the same name in a later workout carries them on.
+              If it becomes a regular, <B>Add to my exercises</B> on its page lists it.
+            </li>
+            <li>
+              A text block can become one too: give it a title, then <Ui icon={Ellipsis} label="Text block actions" /> › <B>Add sets</B>.
+              The title becomes the exercise's name and the text becomes its note.
             </li>
             <li>Tap an exercise's name to open or close it. A closed exercise shows a summary of its sets.</li>
             <li>
@@ -147,8 +156,9 @@ export const buildingAWorkout: Topic = {
     },
     {
       id: 'columns',
-      title: 'Columns: tempo, time, distance and % 1RM',
-      keywords: 'columns tempo distance meters yards time seconds minutes hide percent 1rm accessory sled sprint carry hold',
+      title: 'Columns: weight, tempo, time, distance, RPE and % 1RM',
+      keywords:
+        'columns tempo distance meters yards kilometers miles time seconds minutes hide percent 1rm accessory sled sprint carry hold rpe effort exertion weight cardio run row bike',
       body: (
         <>
           <p>
@@ -158,6 +168,10 @@ export const buildingAWorkout: Topic = {
           <Bullets>
             <li>
               <B>Count sets in</B>: <B>Reps</B>, <B>Seconds</B> or <B>Minutes</B>. Time suits planks, holds and cardio.
+            </li>
+            <li>
+              <B>Weight</B>: switch it off for cardio, holds and bodyweight work, so the sets are just reps, time or distance. The % of 1RM
+              goes with it.
             </li>
             <li>
               <B>% of 1RM</B>: switch it off for accessories you load by weight or by feel. The column goes, and so does the{' '}
@@ -171,13 +185,21 @@ export const buildingAWorkout: Topic = {
               <B>Time</B>: seconds or minutes beside the reps, for a hold, a time cap or a rest.
             </li>
             <li>
-              <B>Distance</B>: in <B>Meters</B> or <B>Yards</B>, for sleds, sprints, carries and runs. A distance with no reps reads "4 × 40
-              yd" on the closed exercise.
+              <B>Distance</B>: in meters, yards, kilometers or miles, for sleds, sprints, carries, runs and rows. A distance with no reps reads
+              "4 × 40 yd" on the closed exercise.
+            </li>
+            <li>
+              <B>RPE</B>: how hard each set should feel, from 0 to 10 (half steps like 7.5 are fine). Plan it beside the reps, such as 3 × 5 at
+              RPE 8, and log how it actually felt in Train. When every set shares one, the closed exercise reads "3 × 5 · 80% @ RPE 8".
             </li>
           </Bullets>
+          <p>
+            <B>Cardio</B>: the library's Cardio exercises (Run, Rower, Bike, Ski Erg and more) start out counting <B>Minutes</B> with a{' '}
+            <B>Distance</B> and no weight. Fill in a time, a distance or both for each set: "30 minutes", "5 km", or "500 m in 2 minutes".
+          </p>
           <Note>
-            Time and distance are logged in Train like weight and reps. Turning a column off only hides it: what was typed in it is kept, and
-            comes back if you turn it on again. Columns come along when a workout is saved, repeated, assigned or put in a program.
+            Time, distance and RPE are logged in Train like weight and reps. Turning a column off only hides it: what was typed in it is
+            kept, and comes back if you turn it on again. Columns come along when a workout is saved, repeated, assigned or put in a program.
           </Note>
         </>
       ),

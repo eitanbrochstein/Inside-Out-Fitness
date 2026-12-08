@@ -1,12 +1,14 @@
-import { Activity, CircleHelp, ClipboardList, Plus, Send, Users } from 'lucide-react'
+import { Activity, ChevronRight, CircleHelp, ClipboardList, Plus, Radio, Send, Users } from 'lucide-react'
 import { useNavigate } from 'react-router'
 import { useNewWorkout } from '@/features/workouts/useNewWorkout'
 import { useClientActivity, useClients } from '@/data/useCoaching'
+import { useActiveLiveSession } from '@/data/useLive'
 import { usePrograms } from '@/data/usePrograms'
 import { useTemplates } from '@/data/useWorkouts'
 import { plural } from '@/lib/format'
 import { startOfWeek } from '@/lib/progress'
 import { Button } from '@/ui/Button'
+import { Badge } from '@/ui/Chip'
 import { IconButton } from '@/ui/IconButton'
 import { NavTiles } from '@/ui/NavTiles'
 import { Page } from '@/ui/Page'
@@ -19,6 +21,7 @@ export function CoachHomePage() {
   const programs = usePrograms()
   const activity = useClientActivity((clients.data ?? []).map((c) => c.id))
   const newTemplate = useNewWorkout('template')
+  const live = useActiveLiveSession().data
   const navigate = useNavigate()
 
   const weekStart = startOfWeek(new Date())
@@ -36,6 +39,26 @@ export function CoachHomePage() {
           </IconButton>
         }
       />
+
+      {live && (
+        <button
+          type="button"
+          data-interactive
+          onClick={() => navigate(`/coach/live/${live.id}`, { viewTransition: true })}
+          className="glass-card mb-4 flex w-full select-none items-center gap-3 rounded-card px-4 py-3.5 text-left active:scale-[0.98]"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-tile glass-tint">
+            <Radio className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <Badge tone="live" pulse>
+              Live now
+            </Badge>
+            <span className="mt-1 block truncate text-headline font-semibold">{live.title || 'Live workout'}</span>
+          </span>
+          <ChevronRight className="size-[18px] shrink-0 text-faint" />
+        </button>
+      )}
 
       <NavTiles
         items={[
@@ -66,10 +89,18 @@ export function CoachHomePage() {
         ]}
       />
 
-      <Button size="lg" block className="mt-6" onClick={newTemplate}>
-        <Plus className="size-5" strokeWidth={2.4} />
-        New Template
-      </Button>
+      <div className="mt-6 flex gap-3">
+        <Button size="lg" variant={live ? undefined : 'secondary'} className="flex-1 px-2" onClick={newTemplate}>
+          <Plus className="size-5" strokeWidth={2.4} />
+          New Template
+        </Button>
+        {!live && (
+          <Button size="lg" className="flex-1 px-2" onClick={() => navigate('/coach/live/new', { viewTransition: true })}>
+            <Radio className="size-[18px]" />
+            Go Live
+          </Button>
+        )}
+      </div>
     </Page>
   )
 }

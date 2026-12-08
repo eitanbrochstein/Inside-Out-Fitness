@@ -8,6 +8,7 @@ import {
   plannedLoadKg,
   roundToIncrement,
   toDisplay,
+  workoutFreezes,
   type LoadContext,
   type SetPlan,
 } from './load'
@@ -101,6 +102,28 @@ describe('plannedLoadKg / freezeSet', () => {
 
   it('returns null for a percent set with no max', () => {
     expect(plannedLoadKg(plan({ target_percent: 75 }), ctx(null))).toBeNull()
+  })
+})
+
+describe('workoutFreezes', () => {
+  const s = (id: string, p: Partial<SetPlan>) => ({ id, ...plan(p) })
+  const blocks = [
+    { max: lbKg(225), workout_sets: [s('a', { target_percent: 75 }), s('b', { target_weight_kg: 50 }), s('c', { target_percent: 80, basis_max_kg: 100, prescribed_load_kg: 80 })] },
+    { max: null, workout_sets: [s('d', { target_percent: 70 })] },
+  ]
+
+  it('freezes each unfrozen percent set from its own block\'s max, in the owner\'s unit and rounding', () => {
+    const lb = workoutFreezes(blocks, (b) => ({ currentMaxKg: b.max, unit: 'lb', rounding: lb5 }))
+    expect(lb.map((f) => f.id)).toEqual(['a'])
+    expect(lb[0].basis_max_kg).toBe(lbKg(225))
+    expect(toDisplay(lb[0].prescribed_load_kg, 'lb')).toBe(170)
+    // The same max in kilograms, rounded to 2.5 kg: a different load.
+    const kg = workoutFreezes(blocks, (b) => ({ currentMaxKg: b.max, unit: 'kg', rounding: kg25 }))
+    expect(kg[0].prescribed_load_kg).toBe(77.5)
+  })
+
+  it('leaves manual sets, frozen sets and exercises without a max alone', () => {
+    expect(workoutFreezes([blocks[1]], () => ({ currentMaxKg: null, unit: 'kg', rounding: kg25 }))).toEqual([])
   })
 })
 

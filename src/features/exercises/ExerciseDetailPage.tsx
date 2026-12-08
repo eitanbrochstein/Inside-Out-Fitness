@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState, type ReactNode } from 'react'
 import { Calculator, ChevronRight, History, LineChart, Plus, X } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
+import { useUserId } from '@/features/auth/AuthProvider'
 import { trendPoints } from '@/features/progress/trend'
 import { MAX_LABEL, type MaxKind, type SetLogRow } from '@/data/types'
 import { equipmentLabel, useExerciseMap, useUpdateExercise } from '@/data/useExercises'
@@ -49,6 +50,7 @@ function StatRow({ label, value, hint }: { label: string; value: ReactNode; hint
 export function ExerciseDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const uid = useUserId()
   const exercise = useExerciseMap().get(id!)
   const { unit } = useUnits()
   const maxes = useCurrentMaxes()
@@ -89,7 +91,9 @@ export function ExerciseDetailPage() {
         back
         eyebrow={exercise.category}
         title={exercise.name}
-        subtitle={[equipmentLabel(exercise.equipment), perHand && 'per hand', exercise.owner_id && 'custom'].filter(Boolean).join(' · ')}
+        subtitle={[equipmentLabel(exercise.equipment), perHand && 'per hand', exercise.one_off ? 'one-off' : exercise.owner_id && 'custom']
+          .filter(Boolean)
+          .join(' · ')}
       />
 
       <SectionLabel className="mb-2 px-1">Maxes</SectionLabel>
@@ -241,7 +245,27 @@ export function ExerciseDetailPage() {
         </>
       )}
 
-      {exercise.owner_id && (
+      {/* A one-off (typed into a workout) stays out of the lists until you add it; its history comes along. */}
+      {exercise.one_off && exercise.owner_id === uid && (
+        <Button
+          variant="secondary"
+          block
+          className="mt-8"
+          onClick={() => {
+            updateExercise.mutate({ id: exercise.id, one_off: false })
+            toast('Added to your exercises', {
+              description: 'It now shows in your list and the exercise picker.',
+              action: { label: 'Undo', onClick: () => updateExercise.mutate({ id: exercise.id, one_off: true }) },
+              duration: 6000,
+            })
+          }}
+        >
+          <Plus className="size-[18px]" strokeWidth={2.4} />
+          Add to my exercises
+        </Button>
+      )}
+
+      {exercise.owner_id && !exercise.one_off && (
         <Button
           variant="danger-soft"
           block
