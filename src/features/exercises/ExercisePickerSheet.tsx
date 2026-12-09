@@ -14,7 +14,6 @@ export function ExercisePickerSheet({
   onOpenChange,
   onPick,
   onPickOneOff,
-  onCreateExercise,
   title = 'Add exercise',
 }: {
   open: boolean
@@ -22,8 +21,6 @@ export function ExercisePickerSheet({
   onPick: (exercise: Exercise) => void
   /** Offers 'Add "…" as a one-off' for a name that isn't there: an exercise kept out of the lists. */
   onPickOneOff?: (name: string) => void
-  /** Saves a new exercise from Create "…" (a workout queues it ahead of the block that uses it). */
-  onCreateExercise?: (exercise: Exercise) => void
   title?: string
 }) {
   const uid = useUserId()
@@ -54,8 +51,7 @@ export function ExercisePickerSheet({
     }
     if (existing) return pick(existing)
     const e = newExercise(uid, { name, category: 'Other', equipment: 'other', load_basis: 'total' })
-    if (onCreateExercise) onCreateExercise(e)
-    else create.mutate(e)
+    create.mutate(e)
     pick(e)
   }
 

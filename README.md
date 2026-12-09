@@ -69,7 +69,8 @@ To try it on a phone on the same Wi-Fi, run `pnpm dev --host` and set `VITE_SUPA
 - **1RM calculator:** Exercises → the calculator icon, or an exercise's "Estimate from a set", estimates a 1RM from weight × reps with ten formulas (`src/lib/oneRepMax.ts`), shows their average or the one you pick, and a percentage table rounded to your plates. "Save as max" records it with a note saying where it came from. Records and charts still use Epley (`estimate1RM`, mirrored in SQL as `epley_kg`).
 - **Starting:** in Train, a planned workout shows **Start workout** at the bottom. Pressing it sets `status = 'in_progress'` and `started_at`, and the clock runs from then; until it's pressed the set checks are dimmed and tapping one points to Start (`promptStart`), while the weight and rep fields stay editable. Home's Start workout opens the page in Train (`location.state.mode`).
 - **Session RPE:** the finish screen asks how hard the workout was, 1–10 (`workouts.rpe`). You can change it from the finished workout's summary, and History shows it. It's part of the trainee's log, so a coach can see it but not set it.
-- **Saving:** every edit updates the screen immediately and saves in the background, in order, per workout. Text autosaves 500 ms after you stop typing. Deleting a block or set shows an Undo toast.
+- **Saving:** every edit updates the screen immediately and saves in the background. Text autosaves 500 ms after you stop typing. Deleting a block or set shows an Undo toast.
+- **Offline and refused edits:** workout edits (and new workouts and exercises) wait in a line on the device, in localStorage or the apps' native storage, until the server has them (`src/lib/outbox.ts`; what each edit writes and shows is in `src/data/workoutOps.ts`). They go in order, survive a closed app, and are laid over every refetch (`withUnsaved`), so nothing typed disappears. With no connection the line stops and retries. An edit the database turns down stays, along with those that build on it, while the rest go ahead. Only a rule (a client started the workout, say) or a deleted workout drops one, with a message. An edit must be safe to send twice, since an answer can get lost. Other changes (maxes, programs, comments, settings) aren't kept this way.
 - **Security:** row-level security restricts every table to its owner. Child rows take their owner from their parent inside the database, so they can't be planted in someone else's workout.
 
 ## Design system
@@ -107,7 +108,7 @@ ios, android          native app projects (Capacitor); assets holds the sources 
 
 ## Deploying
 
-1. Create a Supabase project, then `pnpm exec supabase link --project-ref <ref>` and `pnpm exec supabase db push`.
+1. Create a Supabase project, then `pnpm exec supabase link --project-ref <ref>` and `pnpm exec supabase db push`. For every later release with a new migration, run `db push` **before** pushing to `main` or shipping an app build: the new code writes the new columns, and without them its saves are refused.
 2. In the Supabase dashboard, set **Auth → URL configuration → Site URL** to your app's URL. Hosted Supabase sends confirmation emails by default, and its built-in mailer only delivers to project members. Either turn off "Confirm email" while it's just you, or add custom SMTP before inviting anyone.
 3. Import the repo into Vercel and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` (from the Supabase dashboard → Project settings → API keys). `vercel.json` already handles client-side routes.
 4. On an iPhone, open the site in Safari → Share → **Add to Home Screen**. The installed app keeps its own sign-in.

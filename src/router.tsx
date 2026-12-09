@@ -20,6 +20,7 @@ import { PushSync } from './features/settings/PushSync'
 import { SettingsPage } from './features/settings/SettingsPage'
 import { ThemeSync } from './features/settings/ThemeSync'
 import { ProgramPage } from './features/library/ProgramPage'
+import { UnsavedToasts } from './features/workout/UnsavedNotice'
 import { WorkoutPage } from './features/workout/WorkoutPage'
 import { WorkoutsPage } from './features/workouts/WorkoutsPage'
 import { ChartDefs } from './ui/charts/ChartDefs'
@@ -41,6 +42,7 @@ function AppLayout() {
     <>
       <ThemeSync />
       <PushSync />
+      <UnsavedToasts />
       <ChartDefs />
       <ScrollRestoration />
       <Outlet />

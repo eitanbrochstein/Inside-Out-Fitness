@@ -9,6 +9,7 @@ import { useCoaches } from '@/data/useCoaching'
 import type { BlockWithSets, WorkoutListItem } from '@/data/types'
 import { useWorkoutActions, workoutQuery } from '@/data/useWorkout'
 import { useReschedule } from '@/data/useWorkouts'
+import { outbox } from '@/data/workoutQueue'
 import { formatScheduled, lowerRelative } from '@/lib/dates'
 import { formatTime, plural } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
@@ -82,13 +83,13 @@ export function PlanRowSheet({
       next.delete(block.id)
       return next
     })
-    actions.restoreBlock.mutate(block, { onSettled: refreshLists })
+    actions.restoreBlock.mutate(block)
   }
 
   const removeExercise = (block: BlockWithSets) => {
     pending.current.add(block.id)
     setRemoved((m) => new Map(m).set(block.id, block))
-    actions.deleteBlock.mutate(block, { onSettled: refreshLists })
+    actions.deleteBlock.mutate(block)
     toast(`${block.exercise?.name ?? 'Exercise'} removed`, {
       id: `removed-${block.id}`,
       action: { label: 'Undo', onClick: () => restoreExercise(block) },
@@ -130,6 +131,7 @@ export function PlanRowSheet({
       toast.error(isOwner ? "Couldn't remove that" : `${firstName} started this workout, so it stays.`)
     } else {
       toast(removal.done)
+      outbox.forget(w.id)
       qc.removeQueries({ queryKey: keys.workout(w.id) })
     }
     refreshLists()

@@ -1,0 +1,26 @@
+A fresh look
+• New logo and app icon.
+• Spruce, a dark theme in the logo's colours, is the new default. Linen is its light partner, and Sage is a new accent.
+
+Train live with your coach
+• Coaches can run a live session with one client or a whole group: pick a workout, choose who's training and go live.
+• Clients get a notification to join. Coach and client can both log sets and change the workout, and each sees the other's changes as they happen.
+• When the coach ends the session, everyone's workout is saved to their history.
+
+Training
+• Workouts now begin with a Start workout button, so the clock runs from when you actually start.
+• RPE column: plan how hard each set should feel, then log how it really felt.
+• Cardio: Run, Rower, Bike, Ski Erg and more count minutes and distance. Distances can now be in kilometers and miles too.
+• Switch off the weight column for cardio, holds and bodyweight work.
+• Add an exercise that isn't in the library as a one-off. It keeps its history for next time.
+
+Planning
+• Press and hold a workout on your plan, then drag it to another day.
+• Skip a single day of a program without stopping it.
+
+Coaching
+• While a client trains, their coach can still adjust the sets they haven't logged.
+• On a workout from your coach, the plan stays theirs: you log your sets, and you can still move or skip it.
+• Coaches are told when a client skips a workout or stops a program.
+
+Plus smaller fixes and improvements.

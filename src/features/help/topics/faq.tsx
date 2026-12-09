@@ -96,12 +96,19 @@ export const faq: Topic = {
     },
     {
       id: 'offline',
-      title: '"Couldn\'t save that change"',
-      keywords: 'offline connection error save failed internet',
+      title: '"Saved on this device"',
+      keywords: "offline connection error save failed internet couldn't save upload sync",
       body: (
-        <p>
-          The app couldn't reach the internet. Your training isn't stored offline, so check your connection and make the change again.
-        </p>
+        <>
+          <p>
+            The app couldn't upload some changes to a workout, usually because there's no connection. They're kept on your device, even if you
+            close the app, and upload by themselves when you're back online. Keep training as normal.
+          </p>
+          <p>
+            Don't delete the app or sign in somewhere else to find them: until they upload, they're only on this device. Maxes, programs,
+            comments and settings aren't kept this way. If one of those shows "Couldn't save that change", make it again.
+          </p>
+        </>
       ),
     },
     {

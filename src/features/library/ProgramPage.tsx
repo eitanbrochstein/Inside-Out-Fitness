@@ -14,6 +14,7 @@ import type { ProgramDay, ProgramDoc } from '@/data/types'
 import { useProfile } from '@/data/useProfile'
 import { useProgram, useProgramActions } from '@/data/usePrograms'
 import { useTemplates } from '@/data/useWorkouts'
+import { outbox } from '@/data/workoutQueue'
 import { programDayLabel, weekdayName } from '@/lib/calendar'
 import { plural } from '@/lib/format'
 import { supabase } from '@/lib/supabase'
@@ -100,9 +101,10 @@ function ProgramView({ program }: { program: ProgramDoc }) {
       alive.current = false
       window.setTimeout(async () => {
         if (alive.current) return // StrictMode remount
-        const busy = () =>
-          qc.isMutating({ mutationKey: ['createProgram'] }) || qc.isMutating({ mutationKey: ['createWorkout'] }) || qc.isMutating({ mutationKey: ['program', id] })
+        const busy = () => qc.isMutating({ mutationKey: ['createProgram'] }) || outbox.sending() || qc.isMutating({ mutationKey: ['program', id] })
         while (busy()) await new Promise((r) => window.setTimeout(r, 100))
+        // A day made offline is still on this device.
+        if (outbox.getState().edits.some((e) => e.kind === 'createWorkout')) return
         const latest = qc.getQueryData<ProgramDoc | null>(keys.program(uid, id))
         if (!latest || !isBlank(latest)) return
         const { count } = await supabase.from('workouts').select('id', { count: 'exact', head: true }).eq('program_id', id)

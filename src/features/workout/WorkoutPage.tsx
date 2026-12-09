@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { ArrowUpDown, Bookmark, CalendarPlus, CalendarRange, ClipboardList, Copy, Ellipsis, LayoutList, Play, Plus, Radio, Repeat, Send } from 'lucide-react'
+import { ArrowUpDown, Bookmark, CalendarPlus, CalendarRange, ClipboardList, CloudOff, Copy, Ellipsis, LayoutList, Play, Plus, Radio, Repeat, Send } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -10,7 +10,7 @@ import { MaxSheet } from '@/features/exercises/MaxSheet'
 import { AddToProgramSheet } from '@/features/library/AddToProgramSheet'
 import { keys } from '@/data/keys'
 import type { BlockWithSets, Exercise, MaxKind, WorkoutDoc } from '@/data/types'
-import { exerciseNamed, newExercise, useExercises } from '@/data/useExercises'
+import { exerciseNamed, newExercise, useCreateExercise, useExercises } from '@/data/useExercises'
 import { useCurrentMaxes } from '@/data/useMaxes'
 import { useClients, useCoaches } from '@/data/useCoaching'
 import { useProfile, useUnits } from '@/data/useProfile'
@@ -19,6 +19,7 @@ import { useWorkoutStats } from '@/data/useStats'
 import { liveErrorMessage, useRemoveLiveParticipant } from '@/data/useLive'
 import { newBlockRow, newSetRow, useLiveWorkout, useWorkout, useWorkoutActions, workoutQuery } from '@/data/useWorkout'
 import { useCopyWorkout } from '@/data/useWorkouts'
+import { isUnsent, outbox, whenSettled } from '@/data/workoutQueue'
 import { cardioSettings, groupBlocks, groupOf, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
 import { programDayLabel } from '@/lib/calendar'
 import { formatScheduled, formatTimestamp, lowerRelative } from '@/lib/dates'
@@ -50,6 +51,7 @@ import { BlockActionsSheet, ColumnsSheet, FinishSheet, ScheduleSheet, WorkoutAct
 import { SupersetCard } from './SupersetCard'
 import { TextBlock } from './TextBlock'
 import { TrainStrip } from './TrainStrip'
+import { UnsavedNotice } from './UnsavedNotice'
 import { WorkoutNote } from './WorkoutNote'
 
 export function WorkoutPage() {
@@ -58,7 +60,7 @@ export function WorkoutPage() {
 }
 
 function WorkoutLoader({ id }: { id: string }) {
-  const { data: doc, isPending } = useWorkout(id)
+  const { data: doc, isPending, isError } = useWorkout(id)
   if (isPending) {
     return (
       <Page>
@@ -68,6 +70,16 @@ function WorkoutLoader({ id }: { id: string }) {
             <Skeleton key={i} className="h-[84px]" />
           ))}
         </div>
+      </Page>
+    )
+  }
+  if (!doc && isError) {
+    return (
+      <Page>
+        <PageHeader back title="Couldn't load this workout" />
+        <EmptyState icon={<CloudOff />} title="Not loaded">
+          Check your connection, then open it again.
+        </EmptyState>
       </Page>
     )
   }
@@ -195,9 +207,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
         const latest = qc.getQueryData<WorkoutDoc | null>(keys.workout(id))
         if (!latest || !isEmptyDoc(latest) || latest.live_session_id) return
         if (latest.owner_id === uid ? latest.assigned_by : !(fresh && latest.assigned_by === uid)) return
-        while (qc.isMutating({ mutationKey: ['createWorkout'] }) || qc.isMutating({ mutationKey: ['workout', id] })) {
-          await new Promise((r) => window.setTimeout(r, 100))
-        }
+        await whenSettled(id)
+        outbox.forget(id)
         await supabase.from('workouts').delete().eq('id', id)
         qc.removeQueries({ queryKey: keys.workout(id) })
         qc.invalidateQueries({ queryKey: keys.workouts(latest.owner_id) })
@@ -285,11 +296,12 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   // A name typed in for this workout: the exercise you already have by that name, so its history carries
   // on, or else a new one-off, kept out of your exercise lists.
   const { data: exercises } = useExercises()
+  const createExercise = useCreateExercise()
   const exerciseForName = (name: string) => {
     const existing = exerciseNamed(exercises ?? [], uid, name)
     if (existing) return existing
     const exercise = newExercise(uid, { name, category: 'Other', equipment: 'other', load_basis: 'total', one_off: true })
-    actions.createExercise(exercise)
+    createExercise.mutate(exercise)
     return exercise
   }
 
@@ -394,11 +406,13 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     setSheetOpen(false)
     // A coach's delete matches nothing once the client has started, so count what went.
     const { data, error } = await supabase.from('workouts').delete().eq('id', doc.id).select('id')
-    if (error || !data?.length) {
+    // One made offline may not have got that far: dropping it here is all there is to do.
+    if ((error || !data?.length) && !isUnsent(doc.id)) {
       toast.error(isOwner ? "Couldn't delete that" : `${firstName} started this workout, so it stays.`)
       qc.invalidateQueries({ queryKey: keys.workout(doc.id) })
       return
     }
+    outbox.forget(doc.id)
     qc.invalidateQueries({ queryKey: keys.workouts(doc.owner_id) })
     qc.invalidateQueries({ queryKey: keys.stats(doc.owner_id) })
     qc.invalidateQueries({ queryKey: ['coaching'] })
@@ -608,6 +622,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
           }
         />
 
+        <UnsavedNotice workoutId={doc.id} className="-mt-1 mb-5" />
+
         {coachEdit && <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">You can change this until {firstName} starts it.</p>}
         {coachLive && (
           <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">
@@ -731,7 +747,6 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
             title={sheet.type === 'picker' && sheet.replace ? 'Change exercise' : sheet.type === 'picker' && sheet.after ? 'Pair an exercise' : 'Add exercise'}
             onPick={pickExercise}
             onPickOneOff={pickOneOff}
-            onCreateExercise={actions.createExercise}
           />
           <ColumnsSheet
             {...sheetProps('columns')}

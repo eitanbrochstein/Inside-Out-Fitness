@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js'
+import { createClient, type Session } from '@supabase/supabase-js'
 import type { Database } from './database.types'
 import { isNative, nativeAuthStorage } from './native'
 
@@ -10,6 +10,21 @@ if (!url || !key) {
 }
 
 export const supabase = createClient<Database>(url, key, isNative ? { auth: { storage: nativeAuthStorage } } : {})
+
+/**
+ * The sign-in kept on this device, expired or not. getSession reports none when an expired one can't be
+ * renewed, which without a connection is always. Gone once signed out.
+ */
+export async function storedSession(): Promise<Session | null> {
+  const key = supabase.auth['storageKey']
+  const raw = isNative ? await nativeAuthStorage.getItem(key) : localStorage.getItem(key)
+  try {
+    const session = JSON.parse(raw ?? 'null') as Session | null
+    return session?.user?.id && session.refresh_token ? session : null
+  } catch {
+    return null
+  }
+}
 
 /** Unwraps a supabase-js response, throwing its error. */
 export function must<T>({ data, error }: { data: T; error: unknown }): T {

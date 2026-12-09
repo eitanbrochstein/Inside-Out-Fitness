@@ -1,0 +1,7 @@
+• New look: new logo, app icon and the Spruce theme
+• Live sessions: coaches train one client or a group live, and both can log and edit the workout
+• Start workout button: the clock runs from when you start
+• RPE and cardio: log effort, time and distance (now in km and miles too)
+• Drag workouts to another day, or skip one day of a program
+• One-off exercises for anything not in the library
+• Coaches can adjust sets a client hasn't logged yet

@@ -4,6 +4,7 @@ import { ModeSwitch } from '@/features/coaching/ModeSwitch'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { AddWorkoutSheet } from '@/features/plan/AddWorkoutSheet'
 import { useAddWorkout } from '@/features/plan/useAddWorkout'
+import { UnsavedNotice } from '@/features/workout/UnsavedNotice'
 import { isListed, useExercises } from '@/data/useExercises'
 import { SUMMARY_WEEKS, useTrainingSummary, useWeeklyGoal } from '@/data/useInsights'
 import { useCurrentMaxes } from '@/data/useMaxes'
@@ -79,6 +80,8 @@ export function HomePage() {
           </>
         }
       />
+
+      <UnsavedNotice className="mb-3" />
 
       <HeroCard current={current.data} onNew={add} />
 

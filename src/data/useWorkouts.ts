@@ -6,6 +6,7 @@ import { todayISO } from '@/lib/dates'
 import { LockedError, must, mustWrite, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { WorkoutDoc, WorkoutListItem } from './types'
+import { outbox, saveEdit } from './workoutQueue'
 
 export const LIST_SELECT = '*, workout_blocks(type), coach:profiles!workouts_assigned_by_fkey(display_name)'
 
@@ -125,26 +126,16 @@ export interface NewWorkout {
   ownerId?: string
 }
 
+/** Makes an empty workout. Its page can open at once: the cache has it, and it's saved ahead of its blocks. */
 export function useCreateWorkout() {
   const uid = useUserId()
-  const qc = useQueryClient()
-  return useMutation({
-    mutationKey: ['createWorkout'],
-    mutationFn: async ({ id, kind = 'workout', scheduledFor, program, ownerId }: NewWorkout) =>
-      ownerId && ownerId !== uid
-        ? must(await supabase.rpc('assign_blank_workout', { p_client: ownerId, p_scheduled_for: dateFor(kind, scheduledFor) ?? undefined, p_new_id: id }))
-        : must(
-            await supabase
-              .from('workouts')
-              .insert({ id, kind, scheduled_for: dateFor(kind, scheduledFor), program_id: program?.id, program_day: program?.day }),
-          ),
-    onMutate: ({ id, kind = 'workout', scheduledFor, program, ownerId }) => {
-      const assigned = !!ownerId && ownerId !== uid
-      // Seed the page cache so the new page opens instantly.
+  return {
+    mutate: ({ id, kind = 'workout', scheduledFor, program, ownerId = uid }: NewWorkout) => {
       const now = new Date().toISOString()
-      qc.setQueryData<WorkoutDoc>(keys.workout(id), {
+      const assigned = ownerId !== uid
+      const doc: WorkoutDoc = {
         id,
-        owner_id: ownerId ?? uid,
+        owner_id: ownerId,
         kind,
         title: '',
         subtitle: '',
@@ -166,10 +157,10 @@ export function useCreateWorkout() {
         updated_at: now,
         coach: null,
         workout_blocks: [],
-      })
+      }
+      saveEdit('createWorkout', doc, { workoutId: id, ownerId })
     },
-    onSettled: (_d, _e, { ownerId }) => qc.invalidateQueries({ queryKey: keys.workouts(ownerId ?? uid) }),
-  })
+  }
 }
 
 export function useDeleteWorkout() {
@@ -178,6 +169,7 @@ export function useDeleteWorkout() {
   return useMutation({
     mutationFn: async (id: string) => must(await supabase.from('workouts').delete().eq('id', id)),
     onSuccess: (_d, id) => {
+      outbox.forget(id)
       qc.removeQueries({ queryKey: keys.workout(id) })
       qc.invalidateQueries({ queryKey: keys.workouts(uid) })
       qc.invalidateQueries({ queryKey: keys.stats(uid) })

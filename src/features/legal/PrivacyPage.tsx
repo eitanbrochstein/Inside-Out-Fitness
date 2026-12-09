@@ -87,7 +87,10 @@ export function PrivacyPage() {
       </Section>
 
       <Section title="On your device">
-        <p>The app keeps you signed in and remembers your appearance choices by storing them on your device.</p>
+        <p>
+          The app keeps you signed in and remembers your appearance choices by storing them on your device. Changes to your training that
+          couldn't be uploaded yet, for example with no connection, wait there too until they have been.
+        </p>
       </Section>
 
       <Section id="delete-account" title="Deleting your account">

@@ -6,6 +6,7 @@ import type { Rounding, Unit } from '@/lib/load'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { Profile } from './types'
+import { outbox } from './workoutQueue'
 
 export function useProfile() {
   const uid = useUserId()
@@ -33,6 +34,7 @@ export function useDeleteAccount() {
   return useMutation({
     mutationFn: async () => {
       must(await supabase.rpc('delete_my_account'))
+      outbox.clear()
       toast('Your account has been deleted')
       // Local only: the session died with the account, so there's nothing left to end on the server.
       await supabase.auth.signOut({ scope: 'local' })

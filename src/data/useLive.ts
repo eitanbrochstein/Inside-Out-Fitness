@@ -7,7 +7,9 @@ import type { Freeze } from '@/lib/load'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { LiveSession, WorkoutDoc } from './types'
-import { DOC_SELECT, normalize } from './useWorkout'
+import { DOC_SELECT } from './useWorkout'
+import { normalize } from './workoutOps'
+import { outbox, withUnsaved } from './workoutQueue'
 
 export interface LiveSessionData {
   session: LiveSession
@@ -15,15 +17,13 @@ export interface LiveSessionData {
   participants: WorkoutDoc[]
 }
 
-const busy = (qc: QueryClient, workoutId: string) => qc.isMutating({ mutationKey: ['workout', workoutId] }) > 0
-
 /**
  * Each participant's workout also fills its own page's cache, so hopping from one person to the next is
  * instant. Never over a page's own unsaved edits, nor with something older than what's there.
  */
 function seedWorkouts(qc: QueryClient, docs: WorkoutDoc[]) {
   for (const doc of docs) {
-    if (busy(qc, doc.id)) continue
+    if (outbox.has(doc.id)) continue
     const cached = qc.getQueryData<WorkoutDoc | null>(keys.workout(doc.id))
     if (!cached || cached.updated_at <= doc.updated_at) qc.setQueryData(keys.workout(doc.id), doc)
   }
@@ -36,7 +36,8 @@ export const liveSessionQuery = (qc: QueryClient, id: string) =>
       const session = must(await supabase.from('live_sessions').select('*').eq('id', id).maybeSingle())
       if (!session) return null
       const rows = must(await supabase.from('workouts').select(DOC_SELECT).eq('live_session_id', id).order('created_at'))
-      const participants = (rows as WorkoutDoc[]).map(normalize)
+      await outbox.ready
+      const participants = (rows as WorkoutDoc[]).map((w) => withUnsaved(normalize(w), w.id)!)
       seedWorkouts(qc, participants)
       return { session, participants }
     },
@@ -52,8 +53,8 @@ export function useLiveSession(id: string | null | undefined) {
 
 /**
  * Follows a session through Realtime: its own row (started, ended, someone removed) and every workout in
- * it (sets logged, changes, people joining). Each change refetches the session, after a beat and never
- * while one of its workouts is still saving here. Without a connection it polls instead.
+ * it (sets logged, changes, people joining). Each change refetches the session, after a beat and once the
+ * edits made here have gone out. Without a connection it polls instead.
  */
 function useLiveSessionSync(id: string | null) {
   const qc = useQueryClient()
@@ -66,7 +67,7 @@ function useLiveSessionSync(id: string | null) {
     const refresh = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
-        if (qc.isMutating({ mutationKey: ['workout'] }) || qc.isMutating({ mutationKey: ['live'] })) refresh()
+        if (outbox.sending() || qc.isMutating({ mutationKey: ['live'] })) refresh()
         else void qc.invalidateQueries({ queryKey: keys.liveSession(id) })
       }, 300)
     }

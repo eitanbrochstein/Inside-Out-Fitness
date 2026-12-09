@@ -4,6 +4,7 @@ import { useUserId } from '@/features/auth/AuthProvider'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { Exercise } from './types'
+import { outbox, saveEdit, withUnsavedExercises } from './workoutQueue'
 
 export const CATEGORIES = ['Legs', 'Chest', 'Back', 'Shoulders', 'Arms', 'Core', 'Full body', 'Cardio', 'Other'] as const
 export const EQUIPMENT = ['barbell', 'dumbbell', 'kettlebell', 'machine', 'cable', 'bodyweight', 'other'] as const
@@ -13,7 +14,11 @@ export function useExercises() {
   const uid = useUserId()
   return useQuery({
     queryKey: keys.exercises(uid),
-    queryFn: async () => must(await supabase.from('exercises').select('*').order('name')),
+    queryFn: async () => {
+      const list = must(await supabase.from('exercises').select('*').order('name')) ?? []
+      await outbox.ready
+      return withUnsavedExercises(list)
+    },
     staleTime: 5 * 60_000,
   })
 }
@@ -27,12 +32,6 @@ export function useExerciseMap() {
 
 type NewExercise = Pick<Exercise, 'name' | 'category' | 'equipment' | 'load_basis'> & Partial<Pick<Exercise, 'one_off'>>
 
-/** Inserts a new custom exercise row (built by newExercise). */
-export async function insertExercise(exercise: Exercise) {
-  const { id, name, category, equipment, load_basis, one_off } = exercise
-  return must(await supabase.from('exercises').insert({ id, name, category, equipment, load_basis, one_off }).select().single())
-}
-
 /** Puts a new exercise in the cached list straight away, before the server has it. */
 export function addToExerciseCache(qc: QueryClient, uid: string, exercise: Exercise) {
   qc.setQueryData<Exercise[]>(keys.exercises(uid), (list) =>
@@ -40,14 +39,16 @@ export function addToExerciseCache(qc: QueryClient, uid: string, exercise: Exerc
   )
 }
 
+/** Saves a new custom exercise (built by newExercise), in line with workout edits: a block may use it next. */
 export function useCreateExercise() {
   const uid = useUserId()
   const qc = useQueryClient()
-  return useMutation({
-    mutationFn: insertExercise,
-    onMutate: (exercise) => addToExerciseCache(qc, uid, exercise),
-    onSettled: () => qc.invalidateQueries({ queryKey: keys.exercises(uid) }),
-  })
+  return {
+    mutate: (exercise: Exercise) => {
+      addToExerciseCache(qc, uid, exercise)
+      saveEdit('createExercise', exercise, { workoutId: null, ownerId: uid })
+    },
+  }
 }
 
 /** Builds the optimistic row for a new custom exercise. */

@@ -172,8 +172,8 @@ export const homeAndNavigation: Topic = {
               Deleting a block, a set or a max shows a message with <Ui>Undo</Ui> for a few seconds.
             </li>
             <li>
-              If a change can't be saved, for example with no connection, you'll see "Couldn't save that change". The app doesn't store
-              training offline, so check your connection and try again.
+              With no connection, what you do in a workout is kept on your device and uploads by itself when you're back online. A note at
+              the top of the workout and on Home shows what's still waiting.
             </li>
           </Bullets>
         </>
