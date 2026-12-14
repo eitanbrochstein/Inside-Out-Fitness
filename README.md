@@ -121,6 +121,8 @@ The iOS and Android apps are this same web app inside a native shell ([Capacitor
 
 **Setup:** in `.env.production.local`, set `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_APP_URL` (the live website's address, which invite links point at). `native:sync` refuses to build unless both URLs are `https://`, so a store build can't ship with dead invite links or pointing at a local database.
 
+**Xcode Cloud:** a clean clone has no `node_modules` (where the Capacitor plugins' Swift packages live) and no built web app, so `ios/App/ci_scripts/ci_post_clone.sh` installs Node and pnpm, runs `pnpm install`, then builds and syncs iOS like `native:sync`. It needs the same values as `.env.production.local`, set in App Store Connect → Xcode Cloud → Manage Workflows → the workflow → Environment → Environment Variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_APP_URL` and `VITE_REVIEW_EMAIL`. Without them the build stops and names the missing ones.
+
 **What differs in the apps** (all in `src/lib/native.ts`):
 
 - The share sheet, clipboard, haptics, keep-awake and status bar use native plugins.
