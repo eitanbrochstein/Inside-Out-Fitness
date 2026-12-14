@@ -20,14 +20,15 @@ export interface AddWorkoutSheetProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   /** The day it goes on (YYYY-MM-DD). */
-  date: string
+  /** The day it goes on; null for none (it waits under Unscheduled). */
+  date: string | null
   /** Open a copied saved workout straight away, rather than staying here with a toast. */
   openAfter?: boolean
   /** Somewhere other than a calendar day (a program's day): its title, and what each choice does. */
   target?: { title: string; onBlank: () => void; onSaved: (w: WorkoutListItem) => void }
 }
 
-/** Puts a workout on a day: a blank page (which always opens), or a copy of a saved workout. */
+/** Puts a workout on a day, or on none: a blank page (which always opens), or a copy of a saved workout. */
 export function AddWorkoutSheet({ open, onOpenChange, date, openAfter = false, target }: AddWorkoutSheetProps) {
   const navigate = useNavigate()
   const saved = useTemplates()
@@ -36,7 +37,7 @@ export function AddWorkoutSheet({ open, onOpenChange, date, openAfter = false, t
   const copy = useCopyWorkout()
   const [q, setQ] = useState('')
   const query = q.trim().toLowerCase()
-  const day = lowerRelative(formatScheduled(date))
+  const day = date ? lowerRelative(formatScheduled(date)) : null
 
   const all = saved.data ?? []
   const searchable = all.length > SEARCH_AFTER
@@ -50,7 +51,7 @@ export function AddWorkoutSheet({ open, onOpenChange, date, openAfter = false, t
   const blank = () => {
     close()
     if (target) target.onBlank()
-    else openBlank({ scheduledFor: date })
+    else openBlank({ scheduledFor: date ?? undefined })
   }
 
   const fromSaved = (w: WorkoutListItem) => {
@@ -59,8 +60,8 @@ export function AddWorkoutSheet({ open, onOpenChange, date, openAfter = false, t
     const id = crypto.randomUUID()
     const go = () => navigate(`/w/${id}`, { viewTransition: true })
     copy.mutate(
-      { source: w.id, id, scheduledFor: date },
-      { onSuccess: () => (openAfter ? go() : toast(`Added to ${day}`, { action: { label: 'Open', onClick: go } })) },
+      { source: w.id, id, scheduledFor: date ?? undefined },
+      { onSuccess: () => (openAfter ? go() : toast(day ? `Added to ${day}` : 'Added to Unscheduled', { action: { label: 'Open', onClick: go } })) },
     )
   }
 
@@ -68,7 +69,7 @@ export function AddWorkoutSheet({ open, onOpenChange, date, openAfter = false, t
     <Sheet
       open={open}
       onOpenChange={(o) => (o ? onOpenChange(true) : close())}
-      title={target?.title ?? (openAfter ? 'New workout' : `Add to ${day}`)}
+      title={target?.title ?? (openAfter || !day ? 'New workout' : `Add to ${day}`)}
       description="Start from a saved workout or a blank page."
       tall={searchable}
     >

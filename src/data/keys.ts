@@ -25,6 +25,7 @@ export const keys = {
   runs: (owner: string) => ['workouts', owner, 'runs'] as const,
   clientActivity: (uid: string, clientIds: string[]) => ['coaching', uid, 'activity', clientIds] as const,
   clientMaxes: (uid: string, clientIds: string[]) => ['coaching', uid, 'maxes', clientIds] as const,
+  clientsTraining: (uid: string, clientIds: string[]) => ['coaching', uid, 'training', clientIds] as const,
   comments: (workoutId: string) => ['comments', workoutId] as const,
   // live sessions: one session's page, and the coach's open session (under 'coaching', so it refreshes with it)
   liveSession: (id: string) => ['live', id] as const,

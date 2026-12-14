@@ -33,12 +33,35 @@ describe('workoutAccess', () => {
     expect(workoutAccess(assigned, CLIENT, []).plan).toBe('full')
   })
 
-  test('a coach plans until the client starts, then adjusts the sets left', () => {
+  test('a coach plans until the client starts, then can change anything while they train', () => {
     const assigned = doc({ assigned_by: COACH })
-    expect(pick(workoutAccess(assigned, COACH, []))).toMatchObject({ plan: 'full', log: 'none', readOnly: false })
-    expect(workoutAccess({ ...assigned, status: 'in_progress' }, COACH, [])).toMatchObject({ coachLive: true, plan: 'sets', readOnly: true })
-    expect(workoutAccess({ ...assigned, status: 'completed' }, COACH, [])).toMatchObject({ plan: 'none', readOnly: true })
-    expect(workoutAccess(doc({}), COACH, []).readOnly).toBe(true)
+    expect(pick(workoutAccess(assigned, COACH, [], true))).toMatchObject({ plan: 'full', log: 'none', readOnly: false })
+    expect(workoutAccess({ ...assigned, status: 'in_progress' }, COACH, [], true)).toMatchObject({
+      coachIn: true,
+      plan: 'full',
+      log: 'full',
+      readOnly: false,
+    })
+    expect(workoutAccess({ ...assigned, status: 'completed' }, COACH, [], true)).toMatchObject({ coachIn: false, plan: 'none', readOnly: true })
+    // The client's rights don't change: they still log the coach's plan.
+    expect(workoutAccess({ ...assigned, status: 'in_progress' }, CLIENT, [COACH])).toMatchObject({ plan: 'none', log: 'coach' })
+  })
+
+  test("a coach steps into a client's own workout while they train it, and only reads it otherwise", () => {
+    const own = doc({})
+    expect(workoutAccess(own, COACH, [], true)).toMatchObject({ coachIn: false, readOnly: true, plan: 'none' })
+    expect(workoutAccess({ ...own, status: 'in_progress' }, COACH, [], true)).toMatchObject({
+      coachIn: true,
+      plan: 'full',
+      log: 'full',
+      readOnly: false,
+    })
+    expect(workoutAccess({ ...own, status: 'completed' }, COACH, [], true).readOnly).toBe(true)
+    // Until your clients load, and for someone you don't coach, it's read-only.
+    expect(workoutAccess({ ...own, status: 'in_progress' }, COACH, [], undefined).readOnly).toBe(true)
+    expect(workoutAccess({ ...own, status: 'in_progress' }, COACH, [], false).readOnly).toBe(true)
+    // The client's own rights are untouched.
+    expect(pick(workoutAccess({ ...own, status: 'in_progress' }, CLIENT, [COACH]))).toMatchObject({ plan: 'full', log: 'full', readOnly: false })
   })
 
   test('in a live session the coach and the client both change anything', () => {
@@ -59,8 +82,9 @@ describe('workoutAccess', () => {
     expect(workoutAccess(inSession, CLIENT, [])).toMatchObject({ live: false, plan: 'full', planLocked: false })
     // Coaches still loading: locked, as any coach's plan.
     expect(workoutAccess(inSession, CLIENT, undefined)).toMatchObject({ live: false, planLocked: true })
-    // Another coach of the client only reads it.
+    // Another coach of the client isn't in the session, but steps in like any coach of theirs while they train.
     expect(workoutAccess(inSession, 'other-coach', [])).toMatchObject({ live: false, readOnly: true, plan: 'none' })
+    expect(workoutAccess(inSession, 'other-coach', [], true)).toMatchObject({ live: false, coachIn: true, plan: 'full' })
   })
 
   test('templates are never live', () => {

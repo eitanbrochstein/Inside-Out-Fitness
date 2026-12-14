@@ -4,8 +4,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
-import type { Program, ProgramDay, ProgramDoc, ProgramListItem, ProgramRun } from './types'
+import type { Program, ProgramDay, ProgramDoc, ProgramListItem, ProgramRun, WorkoutDoc } from './types'
 import { LIST_SELECT } from './useWorkouts'
+import { ensureSaved, outbox } from './workoutQueue'
+
+/**
+ * A program's days that still have edits on this device, so starting it can wait for them: the server
+ * copies the days as it has them.
+ */
+async function ensureProgramSaved(programId: string) {
+  const edits = outbox.getState().edits
+  if (!edits.length) return
+  const rows = must(await supabase.from('workouts').select('id').eq('program_id', programId)) ?? []
+  const made = edits.flatMap((e) => (e.kind === 'createWorkout' && (e.vars as WorkoutDoc).program_id === programId && e.workoutId ? [e.workoutId] : []))
+  await ensureSaved([...rows.map((r) => r.id), ...made])
+}
 
 const byDay = (a: ProgramDay, b: ProgramDay) => a.program_day - b.program_day || a.created_at.localeCompare(b.created_at)
 
@@ -135,15 +148,17 @@ export function useProgramActions(id: string) {
 export function useStartProgram() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (v: { programId: string; start: string; clientIds?: string[]; skipBefore?: string }) =>
-      must(
+    mutationFn: async (v: { programId: string; start: string; clientIds?: string[]; skipBefore?: string }) => {
+      await ensureProgramSaved(v.programId)
+      return must(
         await supabase.rpc('start_program', {
           p_program: v.programId,
           p_start: v.start,
           p_client_ids: v.clientIds,
           p_skip_before: v.skipBefore,
         }),
-      ),
+      )
+    },
     onSuccess: () => qc.invalidateQueries({ queryKey: ['workouts'] }),
   })
 }
@@ -187,6 +202,7 @@ export function useCreateProgramFrom() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: { title: string; weekCount: number; workouts: string[]; days: number[] }) => {
+      await ensureSaved(v.workouts)
       const id = crypto.randomUUID()
       must(
         await supabase.rpc('create_program_from_workouts', {
@@ -209,6 +225,7 @@ export function useAddToProgram() {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: async (v: { programId: string; day: number; source: string; newWeek?: boolean }) => {
+      await ensureSaved([v.source])
       if (v.newWeek) must(await supabase.rpc('program_insert_week', { p_program: v.programId, p_at: Math.floor(v.day / 7) }))
       must(await supabase.rpc('add_program_workout', { p_program: v.programId, p_day: v.day, p_source: v.source }))
     },

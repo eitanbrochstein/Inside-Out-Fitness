@@ -2,11 +2,10 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/r
 import { toast } from 'sonner'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { addDays, localMidnight } from '@/lib/calendar'
-import { todayISO } from '@/lib/dates'
 import { LockedError, must, mustWrite, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { WorkoutDoc, WorkoutListItem } from './types'
-import { outbox, saveEdit } from './workoutQueue'
+import { ensureSaved, outbox, saveEdit } from './workoutQueue'
 
 export const LIST_SELECT = '*, workout_blocks(type), coach:profiles!workouts_assigned_by_fkey(display_name)'
 
@@ -113,8 +112,11 @@ export function useTemplates() {
 
 type Kind = 'workout' | 'template'
 
-/** A workout's date: the one asked for, else today. Templates have none. */
-const dateFor = (kind: Kind, scheduledFor?: string) => (kind === 'workout' ? (scheduledFor ?? todayISO()) : null)
+/**
+ * A workout's date: only the one picked for it. Without one it waits under Unscheduled, so nothing lands
+ * on the calendar that nobody put there; once finished it shows on the day it was done. Templates have none.
+ */
+const dateFor = (kind: Kind, scheduledFor?: string | null) => (kind === 'workout' ? (scheduledFor ?? null) : null)
 
 export interface NewWorkout {
   id: string
@@ -196,6 +198,7 @@ export function useCopyWorkout() {
       /** A time for the copy's day (Schedule). Without one, a dated copy keeps the source's time. */
       scheduledTime?: string | null
     }) => {
+      await ensureSaved([source])
       must(
         await supabase.rpc('copy_workout', {
           p_source: source,

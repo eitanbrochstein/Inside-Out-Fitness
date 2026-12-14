@@ -95,8 +95,8 @@ export const templatesAndAssigning: Topic = {
       body: (
         <>
           <p>
-            A workout you assigned stays yours to change, including its title, date, notes, exercises and sets, until the client starts
-            it. The page says so: "You can change this until Alex starts it."
+            A workout you assigned stays yours to change, including its title, date, notes, exercises and sets, until the client finishes
+            it. The page says so: "You can change this until Alex finishes it."
           </p>
           <Shot name="coach-edit-assigned" alt="An assigned workout the client hasn't started, still editable by the coach" />
           <Bullets>
@@ -112,9 +112,9 @@ export const templatesAndAssigning: Topic = {
             </li>
           </Bullets>
           <p>
-            <B>While they train it</B>, open it to watch their sets come in live. Switch to <Ui>Edit</Ui> to change the weights and reps
-            (and any other planned values) of the sets they haven't logged yet; their screen updates straight away. Logged sets, the
-            exercises and the notes stay as they are.
+            <B>While they train it</B>, open it to watch their sets come in live, and change anything: add or remove exercises and sets,
+            switch an exercise between reps and time, edit the notes, or log and correct a set for them. Their screen updates the moment you
+            make each change. The same goes for a workout of their own they're training: it's under <B>Training now</B> on Coaching.
           </p>
           <Note>Once they finish, the workout is read-only for you. Comment on it, or adjust their next one.</Note>
           <Tip>

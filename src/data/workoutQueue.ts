@@ -3,11 +3,12 @@
 // every copy of the workout that arrives, so nothing typed is lost to a refetch, a refusal or a closed app.
 import { toast } from 'sonner'
 import { deviceStore } from '@/lib/deviceStore'
-import { Outbox, type Edit } from '@/lib/outbox'
+import { NotUploadedError, Outbox, type Edit } from '@/lib/outbox'
 import { queryClient as qc } from '@/lib/queryClient'
 import { LockedError, must, supabase } from '@/lib/supabase'
 import { unreachable } from '@/lib/unreachable'
 import { keys } from './keys'
+import { publishEdit, publishSettled } from './liveBus'
 import type { Exercise, WorkoutDoc } from './types'
 import { applyEdit, linksOf, opOf, type OpKind, type VarsOf } from './workoutOps'
 
@@ -57,7 +58,9 @@ async function send({ kind, vars, workoutId, guarded, at }: Edit) {
 
 const isGone = async (workoutId: string) => !must(await supabase.from('workouts').select('id').eq('id', workoutId).maybeSingle())
 
-function onSent({ kind, workoutId, ownerId }: Edit) {
+function onSent(edit: Edit) {
+  const { kind, workoutId, ownerId } = edit
+  publishSettled(edit)
   const op = opOf(kind)
   if (workoutId) {
     // A fetch already under way may have read the workout before this was in it.
@@ -72,7 +75,9 @@ function onSent({ kind, workoutId, ownerId }: Edit) {
   if (op?.stats) void qc.invalidateQueries({ queryKey: keys.stats(ownerId) })
 }
 
-function onLost({ workoutId }: Edit, error: unknown) {
+function onLost(edit: Edit, error: unknown) {
+  const { workoutId } = edit
+  publishSettled(edit)
   if (!workoutId) return
   const handler = lockedHandlers.get(workoutId)
   if (error instanceof WorkoutGone) {
@@ -114,6 +119,8 @@ export function saveEdit<K extends OpKind>(
   }
   const edit = outbox.add({ kind, vars, workoutId, ownerId, guarded })
   if (workoutId) void show(workoutId, edit)
+  // Anyone else on this workout sees it now, not once it's saved.
+  if (uid) publishEdit(edit, uid)
 }
 
 async function show(workoutId: string, edit: Edit) {
@@ -151,6 +158,25 @@ export function onLocked(workoutId: string, handler: () => void) {
 /** Resolves when no edit to `workoutId` is on its way: they're saved, or waiting for a connection. */
 export async function whenSettled(workoutId?: string) {
   while (outbox.sending(workoutId)) await new Promise((r) => setTimeout(r, 100))
+}
+
+/** The longest a copy waits for the workout's edits to go out before giving up. */
+const UPLOAD_WAIT_MS = 20_000
+
+/**
+ * Before the server copies workouts (going live, assigning, scheduling or starting a saved workout, a
+ * program), their edits must be there: the server copies what it has, not what this phone shows. Tries
+ * to send what's waiting, and throws NotUploadedError when some can't go yet (no connection, or refused).
+ */
+export async function ensureSaved(workoutIds: Iterable<string>) {
+  const ids = [...new Set(workoutIds)]
+  const waiting = () => ids.filter((id) => outbox.has(id))
+  if (!waiting().length) return
+  outbox.retry()
+  const deadline = Date.now() + UPLOAD_WAIT_MS
+  while (outbox.busy && waiting().length && Date.now() < deadline) await new Promise((r) => setTimeout(r, 100))
+  const left = waiting()
+  if (left.length) throw new NotUploadedError(qc.getQueryData<WorkoutDoc | null>(keys.workout(left[0]))?.title?.trim() || 'This workout')
 }
 
 /** Whether a workout only exists on this device so far. */

@@ -52,7 +52,7 @@ export function PlanRowSheet({
   const actions = useWorkoutActions(w.id, {
     ownerId: w.owner_id,
     guarded: !isOwner,
-    onLocked: () => toast.error(`${firstName} started this workout, so it's read-only now.`, { id: `locked-${w.id}` }),
+    onLocked: () => toast.error(`${firstName}'s workout just changed, so that didn't save. Open it to see where it's at.`, { id: `locked-${w.id}` }),
   })
   const reschedule = useReschedule(w.owner_id)
 

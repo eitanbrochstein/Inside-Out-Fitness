@@ -49,9 +49,9 @@ export function sessionTotals(blocks: SessionBlock[]) {
 export function participantProgress<B extends SessionBlock>(blocks: B[]) {
   const { setsDone, setsTotal } = sessionTotals(blocks)
   const current = blocks.find((b) => b.type === 'exercise' && b.workout_sets.some((s) => !s.completed_at)) ?? null
-  let last: { block: B; set: SessionSet } | null = null
+  let last: { block: B; set: B['workout_sets'][number] } | null = null
   for (const block of blocks) {
-    for (const set of block.workout_sets) {
+    for (const set of block.workout_sets as B['workout_sets'][number][]) {
       if (set.completed_at && (!last || set.completed_at > last.set.completed_at!)) last = { block, set }
     }
   }

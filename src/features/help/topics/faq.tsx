@@ -57,12 +57,13 @@ export const faq: Topic = {
     },
     {
       id: 'read-only',
-      title: 'Coaches: "…started this workout" or "…already logged that set"',
-      keywords: 'coach edit assigned read only started logged set',
+      title: 'Coaches: "…finished this workout" or "That just changed on …\'s phone"',
+      keywords: 'coach edit assigned read only started finished logged set changed phone',
       body: (
         <p>
-          Your client started the workout, so it's under way. From then on you can change only the sets they haven't logged, in Edit; the
-          set you were changing had just been logged. Comment on it instead, or adjust the next set.{' '}
+          You can change a client's workout until they finish it, but your change reached it a moment too late: they had just finished it,
+          or changed the same thing on their phone. The page shows the latest now. Comment on a finished workout instead, or adjust their
+          next one.{' '}
           <See topic="templates-and-assigning" section="edit-until-started">
             Editing what you assigned
           </See>

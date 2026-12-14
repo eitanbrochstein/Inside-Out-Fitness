@@ -1,11 +1,12 @@
 // The workout page: one nested query plus every block/set edit. An edit shows on the cached document at
 // once and goes into the line that saves it (workoutQueue.ts), where it's safe until the server has it.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useUserId } from '@/features/auth/AuthProvider'
 import { groupOf, withSettings } from '@/lib/blocks'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
+import { joinWorkout, withRemote, type RemoteEdit } from './liveBus'
 import type { BlockWithSets, WorkoutBlock, WorkoutDoc, WorkoutSet } from './types'
 import { normalize, type OpKind, type VarsOf } from './workoutOps'
 import { onLocked, outbox, saveEdit, withUnsaved } from './workoutQueue'
@@ -19,21 +20,27 @@ export const workoutQuery = (id: string) =>
     queryFn: async () => {
       const doc = must(await supabase.from('workouts').select(DOC_SELECT).eq('id', id).maybeSingle())
       await outbox.ready
-      return withUnsaved(doc ? normalize(doc as WorkoutDoc) : null, id)
+      return withUnsaved(withRemote(doc ? normalize(doc as WorkoutDoc) : null, id), id)
     },
   })
 
 export const useWorkout = (id: string) => useQuery(workoutQuery(id))
 
 /**
- * Keeps a workout two people share (one a coach assigned) live on screen: the coach sees sets appear as
- * the client logs them, and the client sees the coach's changes. Realtime reports that the workout row
- * changed (anything beneath it touches its updated_at); the page then refetches, once its own edits have
- * gone out. Without a connection it polls instead.
+ * Keeps a workout two people share live on screen: a coach and the client training it, or a live
+ * session's host and a participant. Each edit made on the other phone arrives over the workout's
+ * channel and shows at once (liveBus.ts). The database stays the record: Realtime reports that the
+ * workout row changed (anything beneath it touches its updated_at), and the page refetches once its own
+ * edits have gone out, and again when edits it heard about are saved. Without a connection it polls.
  */
-export function useLiveWorkout(workoutId: string, enabled: boolean) {
+export function useLiveWorkout(workoutId: string, enabled: boolean, onRemoteEdit?: (edit: RemoteEdit) => void) {
   const qc = useQueryClient()
+  const instance = useId()
   const [connected, setConnected] = useState(false)
+  const remote = useRef(onRemoteEdit)
+  useEffect(() => {
+    remote.current = onRemoteEdit
+  })
 
   useEffect(() => {
     if (!enabled) return
@@ -45,8 +52,11 @@ export function useLiveWorkout(workoutId: string, enabled: boolean) {
         else void qc.invalidateQueries({ queryKey: keys.workout(workoutId) })
       }, 300)
     }
+    const leave = joinWorkout(workoutId, { onEdit: (edit) => remote.current?.(edit), onSettled: refresh })
+    // A topic of its own: "workout:<id>" is the private channel above, and the client library hands back
+    // the channel already open for a topic.
     const channel = supabase
-      .channel(`workout:${workoutId}`)
+      .channel(`workout-db:${workoutId}:${instance}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'workouts', filter: `id=eq.${workoutId}` }, refresh)
       .subscribe((status) => {
         setConnected(status === 'SUBSCRIBED')
@@ -56,9 +66,10 @@ export function useLiveWorkout(workoutId: string, enabled: boolean) {
     return () => {
       window.clearTimeout(timer)
       setConnected(false)
+      leave()
       void supabase.removeChannel(channel)
     }
-  }, [qc, workoutId, enabled])
+  }, [qc, workoutId, enabled, instance])
 
   useEffect(() => {
     if (!enabled || connected) return

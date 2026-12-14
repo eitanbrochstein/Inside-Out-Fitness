@@ -1,10 +1,13 @@
 import { Activity, ChevronRight, CircleHelp, ClipboardList, Plus, Radio, Send, Users } from 'lucide-react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useNewWorkout } from '@/features/workouts/useNewWorkout'
-import { useClientActivity, useClients } from '@/data/useCoaching'
+import { Elapsed } from '@/features/workout/TrainStrip'
+import { useClientActivity, useClients, useClientsTraining, type TrainingNow } from '@/data/useCoaching'
 import { useActiveLiveSession } from '@/data/useLive'
 import { usePrograms } from '@/data/usePrograms'
 import { useTemplates } from '@/data/useWorkouts'
+import { formatTimestamp, lowerRelative } from '@/lib/dates'
 import { plural } from '@/lib/format'
 import { startOfWeek } from '@/lib/progress'
 import { Button } from '@/ui/Button'
@@ -13,13 +16,17 @@ import { IconButton } from '@/ui/IconButton'
 import { NavTiles } from '@/ui/NavTiles'
 import { Page } from '@/ui/Page'
 import { PageHeader } from '@/ui/PageHeader'
+import { ProgressRing } from '@/ui/charts/ProgressRing'
+import { SectionLabel } from '@/ui/SectionLabel'
 import { ModeSwitch } from './ModeSwitch'
 
 export function CoachHomePage() {
   const clients = useClients()
   const templates = useTemplates()
   const programs = usePrograms()
-  const activity = useClientActivity((clients.data ?? []).map((c) => c.id))
+  const clientIds = (clients.data ?? []).map((c) => c.id)
+  const activity = useClientActivity(clientIds)
+  const training = useClientsTraining(clientIds).data ?? []
   const newTemplate = useNewWorkout('template')
   const live = useActiveLiveSession().data
   const navigate = useNavigate()
@@ -58,6 +65,22 @@ export function CoachHomePage() {
           </span>
           <ChevronRight className="size-[18px] shrink-0 text-faint" />
         </button>
+      )}
+
+      {training.length > 0 && (
+        <section aria-label="Training now" className="mb-5">
+          <SectionLabel className="mb-2 px-1">Training now</SectionLabel>
+          <div className="flex flex-col gap-3">
+            {training.map((w) => (
+              <TrainingRow
+                key={w.id}
+                workout={w}
+                name={clients.byId.get(w.owner_id)?.name ?? 'Client'}
+                onOpen={() => navigate(`/w/${w.id}`, { viewTransition: true })}
+              />
+            ))}
+          </div>
+        </section>
       )}
 
       <NavTiles
@@ -102,5 +125,50 @@ export function CoachHomePage() {
         )}
       </div>
     </Page>
+  )
+}
+
+/** A client mid-workout: how far along they are, and a way in to change anything with them. */
+// Past this, a workout still under way was most likely left open rather than being trained right now.
+const LEFT_OPEN_MS = 12 * 60 * 60 * 1000
+
+function TrainingRow({ workout, name, onOpen }: { workout: TrainingNow; name: string; onOpen: () => void }) {
+  const sets = workout.workout_blocks.filter((b) => b.type === 'exercise').flatMap((b) => b.workout_sets)
+  const done = sets.filter((s) => s.completed_at).length
+  const [now] = useState(() => Date.now())
+  const leftOpen = !!workout.started_at && now - new Date(workout.started_at).getTime() > LEFT_OPEN_MS
+  return (
+    <button
+      type="button"
+      data-interactive
+      onClick={onOpen}
+      className="glass-card flex w-full select-none items-center gap-4 rounded-card px-4 py-3.5 text-left active:scale-[0.98]"
+    >
+      <ProgressRing value={sets.length ? done / sets.length : 0} size={44} stroke={4} label={`${name}: sets done`}>
+        <span className="text-footnote font-semibold tabular-nums">{done}</span>
+      </ProgressRing>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2">
+          <span className="truncate text-headline font-semibold">{name}</span>
+          {leftOpen ? (
+            <Badge>Open</Badge>
+          ) : (
+            <Badge tone="live" pulse>
+              {workout.live_session_id ? 'Live session' : 'Training'}
+            </Badge>
+          )}
+        </span>
+        <span className="mt-0.5 block truncate text-subhead text-muted tabular-nums">
+          {[workout.title || 'Untitled workout', `${done}/${sets.length} sets`].join(' · ')}
+          {workout.started_at && (
+            <>
+              {' · '}
+              {leftOpen ? `started ${lowerRelative(formatTimestamp(workout.started_at))}` : <Elapsed since={workout.started_at} />}
+            </>
+          )}
+        </span>
+      </span>
+      <ChevronRight className="size-[18px] shrink-0 text-faint" />
+    </button>
   )
 }

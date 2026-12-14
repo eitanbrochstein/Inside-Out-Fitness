@@ -8,6 +8,7 @@ import {
   fromDistanceField,
   fromTimeField,
   groupBlocks,
+  holdSettings,
   measureOf,
   normalizeRpe,
   normalizeTempo,
@@ -82,6 +83,35 @@ describe('cardio', () => {
     expect(cardioSettings('Sled Push', 'lb').distance).toBe('yd')
     expect(cardioSettings('Swim', 'kg').distance).toBe('m')
     expect(cardioSettings('Jump Rope', 'kg')).toEqual({ measure: 'min', load: false })
+  })
+})
+
+describe('holds', () => {
+  it('count seconds, without a weight when done with bodyweight', () => {
+    expect(holdSettings('Plank', 'bodyweight')).toEqual({ measure: 'sec', load: false })
+    expect(holdSettings('Side Plank', 'bodyweight')).toEqual({ measure: 'sec', load: false })
+    expect(holdSettings('Weighted plank', 'other')).toEqual({ measure: 'sec' })
+    expect(holdSettings('Wall Sit', null)).toEqual({ measure: 'sec' })
+    expect(holdSettings('Dead hang', 'bodyweight')).toEqual({ measure: 'sec', load: false })
+    expect(holdSettings('L-sit', 'bodyweight')).toEqual({ measure: 'sec', load: false })
+    expect(holdSettings('Hollow body hold', 'bodyweight')).toEqual({ measure: 'sec', load: false })
+  })
+
+  it('leaves everything else alone', () => {
+    expect(holdSettings('Bench Press', 'barbell')).toBeNull()
+    expect(holdSettings('Hanging Leg Raise', 'bodyweight')).toBeNull()
+    expect(holdSettings("Farmer's Carry", 'dumbbell')).toBeNull()
+    expect(holdSettings('Holdsworth Row', 'cable')).toBeNull()
+  })
+
+  it('leaves a movement done from a hold in reps', () => {
+    expect(holdSettings('Plank Jacks', 'bodyweight')).toBeNull()
+    expect(holdSettings('Plank shoulder taps', 'bodyweight')).toBeNull()
+    expect(holdSettings('Plank up-downs', 'bodyweight')).toBeNull()
+    expect(holdSettings('Hollow rocks', 'bodyweight')).toBeNull()
+    expect(holdSettings('Side plank hip dips', 'bodyweight')).toBeNull()
+    expect(holdSettings('Plank row', 'dumbbell')).toBeNull()
+    expect(holdSettings('Dead hang pull-up', 'bodyweight')).toBeNull()
   })
 })
 

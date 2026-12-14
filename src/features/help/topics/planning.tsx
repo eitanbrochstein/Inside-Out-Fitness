@@ -52,7 +52,7 @@ export const planning: Topic = {
             </li>
             <li>
               On the current week, <B>Earlier</B> lists older missed workouts and <B>Unscheduled</B> lists ones without a date, so nothing
-              gets lost.
+              gets lost. A workout only goes on a day when you pick one: a new workout, a repeat or a live session waits here until you do.
             </li>
           </Bullets>
           <Tip>
@@ -88,7 +88,8 @@ export const planning: Topic = {
           </Bullets>
           <Note>
             Coaches get the same menu on a client's plan, on the unstarted workouts they assigned: <B>Remove assignment…</B> takes one off the
-            client's plan. Once the client starts a workout, the coach can only change the sets not yet logged, from the workout itself.
+            client's plan. Once the client starts a workout it stays on the plan, but the coach can still change anything in it, from the
+            workout itself, until it's finished.
           </Note>
         </>
       ),
@@ -110,6 +111,10 @@ export const planning: Topic = {
               A copy of a saved workout is added straight away. Tap <Ui>Open</Ui> on the message to go to it.
             </Step>
           </Steps>
+          <p>
+            Home's <Ui icon={Plus} label="New workout" /> makes one with no date. Pick its day from the date under its title, or drag it
+            from <B>Unscheduled</B> onto a day.
+          </p>
           <Tip>The week you're looking at is kept when you open a workout, so Back returns you to the same week.</Tip>
         </>
       ),

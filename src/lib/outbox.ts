@@ -3,6 +3,18 @@
 // order they were made. One the server turns down waits, along with whatever builds on it, and the rest
 // carry on. What the edits are and how they're sent is src/data/workoutQueue.ts's business.
 
+/**
+ * The server can't copy a workout as it's shown here yet: edits to it are still on this device. Thrown
+ * before anything the server makes from a workout (going live, assigning, scheduling a saved one).
+ */
+export class NotUploadedError extends Error {
+  title: string
+  constructor(title: string) {
+    super(`${title} has changes that haven't uploaded yet`)
+    this.title = title
+  }
+}
+
 export interface Edit {
   id: string
   /** Its place in line. */
@@ -170,6 +182,11 @@ export class Outbox {
 
   has(workoutId: string) {
     return this.edits.some((e) => e.workoutId === workoutId)
+  }
+
+  /** A pass through the line is under way (sending, or finding out it can't). */
+  get busy() {
+    return this.running
   }
 
   /** Whether edits (to one workout, or any) are going out now, rather than waiting for something. */

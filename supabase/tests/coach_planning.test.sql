@@ -112,15 +112,16 @@ select isnt_empty($$ update public.workout_sets set actual_reps = 5, actual_weig
 update public.workouts set status = 'in_progress', started_at = now() where id = current_setting('test.w')::uuid;
 select isnt_empty($$ update public.workouts set rpe = 7 where id = current_setting('test.w')::uuid returning id $$, 'the client rates the session');
 
--- Once A has started, the coach can't change the workout or what A logged.
+-- Once A has started, the coach can step in and change anything in it (coach_in_workout.test.sql), but
+-- not take it back.
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
-select is_empty($$ update public.workouts set title = 'late edit' where id = current_setting('test.w')::uuid returning id $$,
-  'a started workout can''t be edited by the coach');
-select throws_ok($$ update public.workout_sets set target_reps = 9 where block_id = current_setting('test.b')::uuid $$, '42501', 'set_already_logged',
-  'nor a set the client logged (an unlogged one can change: live_coaching.test.sql)');
-select throws_ok($$ insert into public.workout_blocks (workout_id, type) values (current_setting('test.w')::uuid, 'text') $$, '42501', null,
-  'nor added to');
-select is_empty($$ delete from public.workouts where id = current_setting('test.w')::uuid returning id $$, 'nor taken back');
+select isnt_empty($$ update public.workouts set title = 'late edit' where id = current_setting('test.w')::uuid returning id $$,
+  'a started workout can be edited by the coach');
+select isnt_empty($$ update public.workout_sets set target_reps = 9 where block_id = current_setting('test.b')::uuid returning id $$,
+  'including a set the client logged');
+select lives_ok($$ insert into public.workout_blocks (workout_id, type) values (current_setting('test.w')::uuid, 'text') $$,
+  'and added to');
+select is_empty($$ delete from public.workouts where id = current_setting('test.w')::uuid returning id $$, 'but not taken back');
 select isnt_empty($$ delete from public.workouts where id = 'c1000000-0000-4000-8000-000000000001' returning id $$,
   'an unstarted assignment can still be taken back');
 

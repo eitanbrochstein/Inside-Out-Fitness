@@ -1,5 +1,5 @@
 // Coaching: relationships, invites, assignment, client data and workout comments.
-import { useMemo } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useUserId } from '@/features/auth/AuthProvider'
 import type { Rounding, Unit } from '@/lib/load'
@@ -8,6 +8,7 @@ import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
 import type { Invite, MaxKind, TrainingMax, WorkoutComment } from './types'
 import { LIST_SELECT } from './useWorkouts'
+import { ensureSaved } from './workoutQueue'
 
 export interface Client {
   id: string
@@ -161,8 +162,10 @@ export function useAcceptInvite() {
 export function useAssignTemplate() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: async (args: { templateId: string; clientIds: string[]; scheduledFor: string | null; scheduledTime?: string | null }) =>
-      must(
+    mutationFn: async (args: { templateId: string; clientIds: string[]; scheduledFor: string | null; scheduledTime?: string | null }) => {
+      // Each client gets a copy of the template as the server has it.
+      await ensureSaved([args.templateId])
+      return must(
         await supabase.rpc('assign_template', {
           p_template: args.templateId,
           p_client_ids: args.clientIds,
@@ -170,7 +173,8 @@ export function useAssignTemplate() {
           // Only sent when set, so assigning works against a database that predates times.
           ...(args.scheduledFor && args.scheduledTime ? { p_scheduled_time: args.scheduledTime } : {}),
         }),
-      ),
+      )
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workouts'] })
       qc.invalidateQueries({ queryKey: ['coaching'] })
@@ -199,6 +203,77 @@ export function useClientActivity(clientIds: string[]) {
           .limit(60),
       ),
   })
+}
+
+/** A workout a client is training right now, with just enough to show how far along they are. */
+export interface TrainingNow {
+  id: string
+  owner_id: string
+  title: string
+  started_at: string | null
+  live_session_id: string | null
+  workout_blocks: { type: string; workout_sets: { completed_at: string | null }[] }[]
+}
+
+const TRAINING_SELECT = 'id, owner_id, title, started_at, live_session_id, workout_blocks(type, workout_sets(completed_at))'
+// Realtime takes at most 100 values in an "in" filter; past that the list polls.
+const MAX_FOLLOWED = 100
+
+/**
+ * What the coach's clients are training right now: their own workouts and ones the coach assigned, so the
+ * coach can step in. Kept live: a set logged touches its workout row, which Realtime reports.
+ */
+export function useClientsTraining(clientIds: string[]) {
+  const uid = useUserId()
+  const qc = useQueryClient()
+  const instance = useId()
+  const [connected, setConnected] = useState(false)
+  const ids = useMemo(() => [...clientIds].sort(), [clientIds])
+  const followed = ids.length > 0 && ids.length <= MAX_FOLLOWED ? ids.join(',') : ''
+
+  const query = useQuery({
+    queryKey: keys.clientsTraining(uid, ids),
+    enabled: ids.length > 0,
+    queryFn: async () =>
+      must(
+        await supabase
+          .from('workouts')
+          .select(TRAINING_SELECT)
+          .in('owner_id', ids)
+          .eq('kind', 'workout')
+          .eq('status', 'in_progress')
+          .order('started_at', { ascending: false }),
+      ) as TrainingNow[],
+  })
+
+  useEffect(() => {
+    if (!followed) return
+    let timer: number | undefined
+    const refresh = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => void qc.invalidateQueries({ queryKey: ['coaching', uid, 'training'] }), 300)
+    }
+    const channel = supabase
+      .channel(`training:${uid}:${instance}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'workouts', filter: `owner_id=in.(${followed})` }, refresh)
+      .subscribe((status) => {
+        setConnected(status === 'SUBSCRIBED')
+        if (status === 'SUBSCRIBED') refresh()
+      })
+    return () => {
+      window.clearTimeout(timer)
+      setConnected(false)
+      void supabase.removeChannel(channel)
+    }
+  }, [qc, uid, instance, followed])
+
+  useEffect(() => {
+    if (ids.length === 0 || connected) return
+    const poll = window.setInterval(() => void qc.invalidateQueries({ queryKey: ['coaching', uid, 'training'] }), 15_000)
+    return () => window.clearInterval(poll)
+  }, [qc, uid, ids.length, connected])
+
+  return query
 }
 
 /** Current maxes for several clients at once (for the assign preview). */

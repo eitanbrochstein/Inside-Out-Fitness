@@ -23,8 +23,11 @@ export const liveSessions: Topic = {
               clients…</B>, or from a client's page, <B>Train live now…</B>
             </Step>
             <Step>
-              Pick the <B>Workout</B>: one of your templates, or <B>Blank workout</B> to build it together as you go. Give the session a name
-              if you like.
+              Pick the <B>Workout</B>: one of your templates, or <B>Blank workout</B> to build it together as you go. Nothing is picked for
+              you, and the exercises it will copy are listed under it, so you can check it's the one you mean.
+            </Step>
+            <Step>
+              Give the session a name if you like. It only names the session: each client's workout keeps the template's name.
             </Step>
             <Step>
               Tick <B>Who's training</B>, then tap <Ui>Go live</Ui>.
@@ -35,7 +38,14 @@ export const liveSessions: Topic = {
               Each client gets their own copy of the workout, with percentage sets worked out from their own maxes, the same as assigning.{' '}
               <See topic="percentages-and-loads">Percentages</See>
             </li>
-            <li>They get a notification to join, and the workout is on their Home screen with a Join button.</li>
+            <li>
+              They get a notification to join, and the workout is on their Home screen with a Join button. It isn't put on a day of their
+              plan; once it's done, it shows on the day they did it.
+            </li>
+            <li>
+              If you've just changed the template and your phone hasn't uploaded the change yet, Go live waits for it. Offline, it asks you to
+              connect first, so nobody gets an old copy.
+            </li>
             <li>You can have one live session open at a time. Coaching shows it at the top until you end it.</li>
           </Bullets>
         </>
@@ -61,7 +71,11 @@ export const liveSessions: Topic = {
             </li>
             <li>
               While the session is open, you and the client can both change anything in their workout: log or un-log sets, change weights and
-              reps, add or remove exercises and sets, and edit the notes. Each of you sees the other's changes within a second.
+              reps, add or remove exercises and sets, and edit the notes. Each of you sees the other's changes the moment they're made.
+            </li>
+            <li>
+              To switch an exercise between reps and time (a plank held for 30 sec, or done for reps), tap the <B>Reps</B> or <B>Sec</B>{' '}
+              heading above its sets.
             </li>
             <li>
               Loads show in the client's unit and plate rounding, as they see them. <Ui>Finish for Alex</Ui> finishes one person's workout

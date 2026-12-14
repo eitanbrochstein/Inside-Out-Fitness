@@ -161,6 +161,21 @@ export function cardioSettings(exerciseName: string, unit: 'kg' | 'lb'): JsonObj
   return withSettings({ settings: {} }, { measure: 'min', load: false, distance })
 }
 
+// Holds: planks, wall sits, hangs, L-sits, hollow and other holds. Not one that names a movement repeated
+// from the hold (plank jacks, shoulder taps, hollow rocks): those are counted in reps.
+const HOLD = /\bplanks?\b|\bholds?\b|\bwall ?sits?\b|\bdead ?hangs?\b|\bl-?sits?\b|\bhollow\b/i
+const MOVES =
+  /\b(?:jacks?|taps?|walks?|ups?|downs?|up-downs?|rows?|reach(?:es)?|touch(?:es)?|drags?|raises?|rocks?|crawls?|twists?|dips?|pulls?|press(?:es)?|thrusts?|climbers?|kicks?|swings?)\b/i
+
+/**
+ * How a hold starts out: counting seconds, since a plank is held, not repeated. One done with bodyweight
+ * has no weight column either (a weighted plank keeps it). Null for anything that isn't a hold.
+ */
+export function holdSettings(exerciseName: string, equipment?: string | null): JsonObject | null {
+  if (!HOLD.test(exerciseName) || MOVES.test(exerciseName)) return null
+  return withSettings({ settings: {} }, { measure: 'sec', load: equipment === 'bodyweight' ? false : null })
+}
+
 /** A typed tempo, tidied: spaces trimmed, "x" for explosive written "X", at most 16 characters. Empty is none. */
 export function normalizeTempo(value: string) {
   const t = value.trim().replace(/x/g, 'X').slice(0, 16)

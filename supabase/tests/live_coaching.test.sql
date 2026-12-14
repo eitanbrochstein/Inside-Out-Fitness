@@ -1,9 +1,9 @@
 -- A coach's workout while the client trains it: the client logs it (reps, RPE) but the plan is the
--- coach's, and the coach can change the sets not yet logged. Skipping a coach's workout or stopping their
+-- coach's, and the coach can step in and change anything in it. Skipping a coach's workout or stopping their
 -- program tells the coach. Changes beneath a workout touch it, for Realtime. Planned RPE is copied.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(36);
 
 -- C = coach, A = C's client.
 insert into auth.users (instance_id, id, aud, role, email) values
@@ -75,29 +75,34 @@ select isnt_empty($$ update public.workouts set status = 'in_progress', started_
 select isnt_empty($$ update public.workout_sets set actual_reps = 5, actual_weight_kg = 100, actual_rpe = 8.5, completed_at = now()
                     where id = current_setting('test.s1')::uuid returning id $$, 'and logs reps and RPE');
 
--- While A trains, C changes the next set, but not the one A logged, nor the log, nor the shape.
+-- While A trains, C can step in and change anything (coach_in_workout.test.sql has the rest): the next set,
+-- the one A logged, the log, the shape. Whose workout it is stays fixed.
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
 select isnt_empty($$ update public.workout_sets set target_weight_kg = 95, target_reps = 6 where id = current_setting('test.s2')::uuid returning id $$,
   'the coach changes the weight and reps of the next set mid-session');
-select throws_ok($$ update public.workout_sets set target_weight_kg = 90 where id = current_setting('test.s1')::uuid $$, '42501', 'set_already_logged',
-  'not of a set already logged');
-select throws_ok($$ update public.workout_sets set actual_reps = 6 where id = current_setting('test.s2')::uuid $$, '42501', 'coach_edits_plan_only',
-  'and logs nothing');
-select throws_ok($$ insert into public.workout_sets (block_id, position, target_reps) values (current_setting('test.b')::uuid, 2, 5) $$, '42501', null,
-  'adds no sets once it''s started');
-select is_empty($$ delete from public.workout_sets where id = current_setting('test.s2')::uuid returning id $$, 'removes none');
-select throws_ok($$ insert into public.workout_blocks (workout_id, position, type) values (current_setting('test.w')::uuid, 1, 'text') $$, '42501', null,
-  'and adds no blocks');
+select isnt_empty($$ update public.workout_sets set target_weight_kg = 90 where id = current_setting('test.s1')::uuid returning id $$,
+  'and of a set already logged');
+select isnt_empty($$ update public.workout_sets set actual_reps = 6 where id = current_setting('test.s1')::uuid returning id $$,
+  'and the log');
+select lives_ok($$ insert into public.workout_sets (id, block_id, position, target_reps)
+                   values ('c5000000-0000-4000-8000-000000000001', current_setting('test.b')::uuid, 2, 5) $$,
+  'adds sets once it''s started');
+select isnt_empty($$ delete from public.workout_sets where id = 'c5000000-0000-4000-8000-000000000001' returning id $$, 'removes them');
+select lives_ok($$ insert into public.workout_blocks (workout_id, position, type) values (current_setting('test.w')::uuid, 1, 'text') $$,
+  'and adds blocks');
 
--- A set logged and then undone keeps what it froze; re-planning it clears that, and nothing new is frozen.
+-- A set logged and then undone keeps what it froze; re-planning it clears that, and the coach can freeze a
+-- load too (logging for the client, as the client's app would).
 select pg_temp.as_user('aaaaaaaa-0000-4000-8000-0000000000a0');
 update public.workout_sets set completed_at = now(), basis_max_kg = 120, prescribed_load_kg = 95 where id = current_setting('test.s2')::uuid;
 update public.workout_sets set completed_at = null where id = current_setting('test.s2')::uuid;
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
 select isnt_empty($$ update public.workout_sets set target_percent = 80, target_weight_kg = null, basis_max_kg = null, prescribed_load_kg = null
                     where id = current_setting('test.s2')::uuid returning id $$, 'an undone set is re-planned, clearing what it had frozen');
-select throws_ok($$ update public.workout_sets set prescribed_load_kg = 90 where id = current_setting('test.s2')::uuid $$, '42501', 'coach_edits_plan_only',
-  'but the coach never freezes a load');
+select isnt_empty($$ update public.workout_sets set prescribed_load_kg = 90 where id = current_setting('test.s2')::uuid returning id $$,
+  'and the coach may freeze a load');
+select throws_ok($$ update public.workouts set assigned_by = null where id = current_setting('test.w')::uuid $$, '42501', 'live_session_locked',
+  'but never takes the workout off the coach');
 
 -- Realtime follows the workout row: a change beneath it touches its updated_at.
 reset role;

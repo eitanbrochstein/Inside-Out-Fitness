@@ -24,7 +24,7 @@ export const homeAndNavigation: Topic = {
           />
           <Bullets>
             <li>
-              <M n={1} /> <Ui icon={Plus} label="New workout" /> starts a new workout.
+              <M n={1} /> <Ui icon={Plus} label="New workout" /> starts a new workout. It has no date until you pick one.
             </li>
             <li>
               <M n={2} /> <Ui icon={CircleHelp} label="How to use" /> opens this guide.

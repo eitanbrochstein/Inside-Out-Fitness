@@ -43,15 +43,17 @@ export const trainingWithACoach: Topic = {
       body: (
         <Bullets>
           <li>Your workouts, maxes and progress, including how hard you rated each session and each set.</li>
+          <li>They can assign workouts and programs and record a max for you, and change a workout they sent until you finish it.</li>
           <li>
-            They can assign workouts and programs and record a max for you. They can adjust a workout they sent until you start it, and
-            after that the weights and reps of the sets you haven't logged yet.
+            While you're training, whether it's their workout or one of your own, they can watch your sets come in and change anything in
+            it: exercises, sets, weights, notes, even a set you've logged. You see each change as they make it, and a message says when
+            they're updating your workout.
           </li>
+          <li>In a live session with them, they can do the same and log sets for you, until the session ends.</li>
           <li>
-            While you train one of their workouts, they can watch your sets come in live, and you see their changes as they make them.
+            Before you start, your own workouts are yours alone. Once you finish, what you logged stays as you logged it, and they can never
+            delete one of your workouts.
           </li>
-          <li>In a live session with them, they can change anything in that workout, and log sets for you, until the session ends.</li>
-          <li>They can't change what you logged or your effort ratings, and your own workouts stay yours.</li>
         </Bullets>
       ),
     },

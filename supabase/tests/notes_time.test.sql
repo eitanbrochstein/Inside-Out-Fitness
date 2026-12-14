@@ -76,12 +76,12 @@ select is((select scheduled_time from public.workouts where id = current_setting
 select is((select (notes, scheduled_time)::text from public.workouts where id = current_setting('test.saved')::uuid),
   '("Felt strong.",)', 'saving it keeps the note but not the time');
 
--- Once A starts the assignment, C can't change the notes any more.
+-- Once A starts the assignment, C can still step in and change the notes (coach_in_workout.test.sql).
 select isnt_empty($$ update public.workouts set status = 'in_progress', started_at = now() where id = current_setting('test.w')::uuid returning id $$,
   'the client starts it');
 select pg_temp.as_user('cccccccc-0000-4000-8000-0000000000c0');
-select is_empty($$ update public.workout_blocks set notes = 'too late' where id = current_setting('test.b')::uuid returning id $$,
-  'then the coach can''t edit the exercise note');
+select isnt_empty($$ update public.workout_blocks set notes = 'mid-session cue' where id = current_setting('test.b')::uuid returning id $$,
+  'then the coach still edits the exercise note while A trains');
 
 select * from finish();
 rollback;

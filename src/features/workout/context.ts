@@ -9,10 +9,10 @@ import type { SummaryMode } from '@/lib/summary'
 export type Mode = 'edit' | 'train'
 
 /**
- * How much of the plan you can change: all of it; only the targets of sets not yet logged (a coach while
- * the client trains); or none (a client on their coach's plan, or a coach reading).
+ * How much of the plan you can change: all of it, or none (a client on their coach's plan, or a coach
+ * reading).
  */
-export type PlanAccess = 'full' | 'sets' | 'none'
+export type PlanAccess = 'full' | 'none'
 /**
  * What you can log: everything; everything but a weight the coach set (a client on their coach's plan);
  * or nothing (a coach).
@@ -23,7 +23,7 @@ export interface WorkoutPageState {
   doc: WorkoutDoc
   actions: WorkoutActions
   mode: Mode
-  /** Someone else's workout that you only read, apart from what `plan` allows (a coach, mid-session). */
+  /** Someone else's workout that you only read. */
   readOnly: boolean
   plan: PlanAccess
   log: LogAccess

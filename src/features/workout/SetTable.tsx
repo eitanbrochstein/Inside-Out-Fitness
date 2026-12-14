@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
-import { Check, ChevronDown, Metronome, Plus, Trophy, X } from 'lucide-react'
+import { ChevronDown, Metronome, Plus, Trophy, X } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { toast } from 'sonner'
 import type { BlockWithSets, WorkoutSet } from '@/data/types'
@@ -168,11 +168,26 @@ export function SetTable({ block }: { block: BlockWithSets }) {
     <div>
       <div className={cn(grid.className, 'mb-1.5 px-1')} style={grid.style}>
         <span className={headCls}>Set</span>
-        {cols.map((c) => (
-          <span key={c} className={cn(headCls, 'truncate', c !== 'target' && 'text-center')}>
-            {head[c]}
-          </span>
-        ))}
+        {cols.map((c) =>
+          // Whoever plans it can switch reps and time mid-workout too (a plank held, or done for reps).
+          c === 'main' && page.plan === 'full' ? (
+            <span key={c} className="flex min-w-0 justify-center">
+              <button
+                type="button"
+                onClick={() => page.openColumnsSheet(block)}
+                aria-label={`Sets count ${MEASURE_NAME[measure].toLowerCase()}. Change columns`}
+                className={cn(headCls, 'flex h-6 items-center justify-center gap-0.5 text-accent-text active:opacity-60')}
+              >
+                {head[c]}
+                <ChevronDown className="size-3" strokeWidth={3} />
+              </button>
+            </span>
+          ) : (
+            <span key={c} className={cn(headCls, 'truncate', c !== 'target' && 'text-center')}>
+              {head[c]}
+            </span>
+          ),
+        )}
         <span />
       </div>
       <ul className="flex flex-col gap-1.5">
@@ -218,9 +233,6 @@ function SetRowEdit({
   const { measure } = columns
   const dense = denseField(cols.length)
   const n = index + 1
-  // A coach adjusting a workout the client is training changes only the sets not yet logged.
-  const live = plan === 'sets'
-  const locked = live && !!set.completed_at
 
   const setPercent = (value: number | null) => {
     if (value == null || value <= 0) {
@@ -229,11 +241,6 @@ function SetRowEdit({
       return
     }
     const pct = Math.min(value, 150)
-    if (live) {
-      // A set logged and then undone may still hold what it froze: the new % is frozen when it's logged again.
-      update({ target_percent: pct, target_weight_kg: null, basis_max_kg: null, prescribed_load_kg: null })
-      return
-    }
     // A frozen set recalculates from the max it was frozen with, never the current one.
     const prescribed = set.basis_max_kg != null ? (percentLoad({ ...ctx, maxKg: set.basis_max_kg, percent: pct })?.kg ?? null) : null
     update({ target_percent: pct, target_weight_kg: null, prescribed_load_kg: prescribed })
@@ -257,7 +264,6 @@ function SetRowEdit({
           decimals={false}
           value={set.target_reps}
           placeholder="–"
-          disabled={locked}
           onCommit={(v) => update({ target_reps: v })}
           className={dense}
         />
@@ -268,7 +274,6 @@ function SetRowEdit({
           decimals={measure === 'min'}
           value={toTimeField(set.target_seconds, measure)}
           placeholder="–"
-          disabled={locked}
           onCommit={(v) => update({ target_seconds: fromTimeField(v, measure) })}
           className={dense}
         />
@@ -280,7 +285,6 @@ function SetRowEdit({
         decimals={columns.time === 'min'}
         value={toTimeField(set.target_seconds, columns.time)}
         placeholder="–"
-        disabled={locked}
         onCommit={(v) => update({ target_seconds: fromTimeField(v, columns.time!) })}
         className={dense}
       />
@@ -291,7 +295,6 @@ function SetRowEdit({
         aria-label={`Set ${n} distance in ${DISTANCE_NAME[columns.distance].toLowerCase()}`}
         value={toDistanceField(set.target_distance_m, columns.distance)}
         placeholder="–"
-        disabled={locked}
         onCommit={(v) => update({ target_distance_m: fromDistanceField(v, columns.distance!) })}
         className={dense}
       />
@@ -301,7 +304,6 @@ function SetRowEdit({
         aria-label={`Set ${n} percent of max`}
         value={set.target_percent}
         placeholder="–"
-        disabled={locked}
         onCommit={setPercent}
         className={cn(dense, !percent && 'text-faint')}
       />
@@ -311,20 +313,18 @@ function SetRowEdit({
         aria-label={`Set ${n} load`}
         value={show(planned, ctx)}
         placeholder={percent ? (isTemplate ? 'auto' : '—') : '–'}
-        disabled={locked}
         onCommit={setLoad}
         className={cn('font-semibold', dense, percent && 'border-transparent bg-transparent bg-none shadow-none')}
       />
     ),
     tempo: (
-      <TempoField aria-label={`Set ${n} tempo`} value={set.target_tempo} disabled={locked} onCommit={(t) => update({ target_tempo: t })} className={dense} />
+      <TempoField aria-label={`Set ${n} tempo`} value={set.target_tempo} onCommit={(t) => update({ target_tempo: t })} className={dense} />
     ),
     rpe: (
       <NumberField
         aria-label={`Set ${n} RPE`}
         value={set.target_rpe}
         placeholder="–"
-        disabled={locked}
         onCommit={(v) => update({ target_rpe: normalizeRpe(v) })}
         className={dense}
       />
@@ -348,8 +348,6 @@ function SetRowEdit({
         >
           <X className="size-4" />
         </button>
-      ) : locked ? (
-        <Check aria-label={`Set ${n} logged`} className="mx-auto size-4 text-success" strokeWidth={2.8} />
       ) : (
         <span />
       )}

@@ -432,6 +432,12 @@ isOneToOne: false
 "assign_template":
 { Args: { "p_client_ids": (string)[],"p_scheduled_for"?: string,"p_scheduled_time"?: string,"p_template": string }; Returns: string[]
                            },
+"can_edit_workout":
+{ Args: { "p_workout": string }; Returns: boolean
+                           },
+"can_follow_workout":
+{ Args: { "p_workout": string }; Returns: boolean
+                           },
 "claim_push_batch":
 { Args: { "p_limit"?: number }; Returns: {
               "body": string,"collapse_key": string,"devices": Json,"id": string,"title": string,"url": string,"user_id": string
@@ -579,6 +585,9 @@ isOneToOne: false
                            },
 "workout_title":
 { Args: { "p_title": string }; Returns: string
+                           },
+"workout_topic_id":
+{ Args: { "p_topic": string }; Returns: string
                            }
           }
           Enums: {

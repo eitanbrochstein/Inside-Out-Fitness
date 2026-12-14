@@ -14,8 +14,8 @@ export interface WorkoutAccess {
   isTemplate: boolean
   /** A workout this coach assigned that the client hasn't started: theirs to plan. */
   coachEdit: boolean
-  /** A workout this coach assigned that the client is training: they adjust the sets not yet logged. */
-  coachLive: boolean
+  /** A workout a client of yours is training (theirs or one you assigned): you change anything in it. */
+  coachIn: boolean
   /** In a live session the coach is running: the coach and the client both change anything. */
   live: boolean
   /** The coach, on a participant's workout in their live session. */
@@ -34,9 +34,10 @@ export interface WorkoutAccess {
 
 /**
  * `coachIds` are the coaches who coach you now (undefined while they load). Until they've loaded, a
- * coach's workout counts as theirs, so nothing offers an edit the database would refuse.
+ * coach's workout counts as theirs, so nothing offers an edit the database would refuse. `isMyClient`
+ * says whether you coach the owner now (undefined while your clients load, or on your own workout).
  */
-export function workoutAccess(doc: AccessDoc, uid: string, coachIds: readonly string[] | undefined): WorkoutAccess {
+export function workoutAccess(doc: AccessDoc, uid: string, coachIds: readonly string[] | undefined, isMyClient?: boolean): WorkoutAccess {
   const isOwner = doc.owner_id === uid
   const isTemplate = doc.kind === 'template'
   const fromCoach = isOwner && !isTemplate && !!doc.assigned_by && doc.assigned_by !== doc.owner_id
@@ -49,24 +50,25 @@ export function workoutAccess(doc: AccessDoc, uid: string, coachIds: readonly st
   const liveOwner = inSession && fromCoach && coachActive === true
   const live = liveHost || liveOwner
 
-  // A coach changes a workout they assigned until the client starts it; while the client trains it, the
-  // weights and reps of the sets not yet logged. Anything else of a client's is read-only.
+  // A coach changes a workout they assigned until the client starts it. While a client of theirs trains
+  // (their own workout, or one the coach assigned), the coach steps in and changes anything, as a live
+  // session's host does. Anything else of a client's is read-only.
   const coachEdit = !live && !isOwner && !isTemplate && doc.assigned_by === uid && doc.status === 'planned'
-  const coachLive = !live && !isOwner && !isTemplate && doc.assigned_by === uid && doc.status === 'in_progress'
+  const coachIn = !live && !isOwner && !isTemplate && doc.status === 'in_progress' && isMyClient === true
   const planLocked = !live && fromCoach && (coachActive ?? true)
-  const plan: PlanAccess = live || (isOwner && !planLocked) || coachEdit ? 'full' : coachLive ? 'sets' : 'none'
-  const log: LogAccess = live ? 'full' : !isOwner ? 'none' : planLocked ? 'coach' : 'full'
+  const plan: PlanAccess = live || coachIn || (isOwner && !planLocked) || coachEdit ? 'full' : 'none'
+  const log: LogAccess = live || coachIn ? 'full' : !isOwner ? 'none' : planLocked ? 'coach' : 'full'
 
   return {
     isOwner,
     isTemplate,
     coachEdit,
-    coachLive,
+    coachIn,
     live,
     liveHost,
     fromCoach,
     planLocked,
-    readOnly: !isOwner && !coachEdit && !live,
+    readOnly: !isOwner && !coachEdit && !live && !coachIn,
     plan,
     log,
     notesLocked: !live && isOwner && !!doc.assigned_by && doc.assigned_by !== doc.owner_id,

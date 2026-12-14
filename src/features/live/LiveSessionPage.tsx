@@ -17,7 +17,7 @@ import {
   useStartLiveSession,
   type LiveSessionData,
 } from '@/data/useLive'
-import { todayISO } from '@/lib/dates'
+import { isTimed } from '@/lib/blocks'
 import { formatSetTime, plural } from '@/lib/format'
 import { formatWeight, workoutFreezes } from '@/lib/load'
 import { participantProgress } from '@/lib/session'
@@ -195,9 +195,19 @@ function ParticipantCard({
   const { setsDone, setsTotal, current, last } = useMemo(() => participantProgress(doc.workout_blocks), [doc.workout_blocks])
   const finished = doc.status === 'completed'
   const unit = client?.unit ?? 'kg'
+  // A timed set (a plank) shows its time, not reps it never had.
   const lastSet = last && [
     last.block.exercise?.name ?? 'Exercise',
-    [last.set.actual_weight_kg != null ? formatWeight(last.set.actual_weight_kg, unit) : null, last.set.actual_reps != null ? `× ${last.set.actual_reps}` : null]
+    [
+      last.set.actual_weight_kg != null ? formatWeight(last.set.actual_weight_kg, unit) : null,
+      isTimed(last.block)
+        ? last.set.actual_seconds != null
+          ? formatSetTime(last.set.actual_seconds)
+          : null
+        : last.set.actual_reps != null
+          ? `× ${last.set.actual_reps}`
+          : null,
+    ]
       .filter(Boolean)
       .join(' '),
   ]
@@ -260,7 +270,7 @@ function AddPeopleSheet({ open, onOpenChange, data }: { open: boolean; onOpenCha
   }
   const submit = () =>
     add.mutate(
-      { sessionId: data.session.id, clientIds: chosen.map((c) => c.id), day: todayISO() },
+      { sessionId: data.session.id, clientIds: chosen.map((c) => c.id), templateId: data.session.source_template_id },
       {
         onSuccess: () => {
           toast.success(`${chosen.map(firstName).join(', ')} ${chosen.length === 1 ? 'is' : 'are'} in`, {

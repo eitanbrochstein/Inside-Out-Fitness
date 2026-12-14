@@ -4,12 +4,14 @@ import { useEffect, useId, useState } from 'react'
 import { queryOptions, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useUserId } from '@/features/auth/AuthProvider'
 import type { Freeze } from '@/lib/load'
+import { NotUploadedError } from '@/lib/outbox'
 import { must, supabase } from '@/lib/supabase'
 import { keys } from './keys'
+import { joinWorkout, withRemote } from './liveBus'
 import type { LiveSession, WorkoutDoc } from './types'
 import { DOC_SELECT } from './useWorkout'
 import { normalize } from './workoutOps'
-import { outbox, withUnsaved } from './workoutQueue'
+import { ensureSaved, outbox, withUnsaved } from './workoutQueue'
 
 export interface LiveSessionData {
   session: LiveSession
@@ -37,7 +39,7 @@ export const liveSessionQuery = (qc: QueryClient, id: string) =>
       if (!session) return null
       const rows = must(await supabase.from('workouts').select(DOC_SELECT).eq('live_session_id', id).order('created_at'))
       await outbox.ready
-      const participants = (rows as WorkoutDoc[]).map((w) => withUnsaved(normalize(w), w.id)!)
+      const participants = (rows as WorkoutDoc[]).map((w) => withUnsaved(withRemote(normalize(w), w.id), w.id)!)
       seedWorkouts(qc, participants)
       return { session, participants }
     },
@@ -48,7 +50,34 @@ export function useLiveSession(id: string | null | undefined) {
   const qc = useQueryClient()
   const query = useQuery({ ...liveSessionQuery(qc, id ?? ''), enabled: !!id })
   useLiveSessionSync(id ?? null)
+  useParticipantChannels(id ?? null, query.data?.participants)
   return query
+}
+
+/**
+ * Hears every participant's edits the moment they're made, on each workout's own channel (liveBus.ts
+ * lays them over the session at once). Once they're saved, the session is fetched again.
+ */
+function useParticipantChannels(id: string | null, participants: WorkoutDoc[] | undefined) {
+  const qc = useQueryClient()
+  // Only the people in it, not their sets: a logged set mustn't re-join every channel.
+  const ids = (participants ?? []).filter((p) => p.status !== 'completed').map((p) => p.id).join(',')
+  useEffect(() => {
+    if (!id || !ids) return
+    let timer: number | undefined
+    const refresh = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(() => {
+        if (outbox.sending()) refresh()
+        else void qc.invalidateQueries({ queryKey: keys.liveSession(id) })
+      }, 300)
+    }
+    const leave = ids.split(',').map((w) => joinWorkout(w, { onSettled: refresh }))
+    return () => {
+      window.clearTimeout(timer)
+      for (const l of leave) l()
+    }
+  }, [qc, id, ids])
 }
 
 /**
@@ -107,6 +136,7 @@ export function useActiveLiveSession() {
 
 /** The database's refusals, in words. */
 export function liveErrorMessage(error: unknown): string {
+  if (error instanceof NotUploadedError) return `${error.message}. Connect, let it upload, and try again.`
   const message = (error as { message?: string } | null)?.message ?? ''
   if (message.includes('live_session_active')) return 'You already have a live session open. End it first.'
   if (message.includes('not_your_client')) return "One of them isn't your client any more."
@@ -120,6 +150,8 @@ function useLiveMutation<V, R>(mutationFn: (v: V) => Promise<R>, sessionOf: (v: 
   return useMutation({
     mutationKey: ['live'],
     mutationFn,
+    // Every caller says what went wrong (liveErrorMessage).
+    meta: { quiet: true },
     onSettled: (_data, _error, v) => {
       const id = sessionOf(v)
       if (id) void qc.invalidateQueries({ queryKey: keys.liveSession(id) })
@@ -132,24 +164,33 @@ function useLiveMutation<V, R>(mutationFn: (v: V) => Promise<R>, sessionOf: (v: 
 
 export function useCreateLiveSession() {
   return useLiveMutation(
-    async (args: { id: string; clientIds: string[]; templateId: string | null; title: string; day: string }) =>
-      must(
+    async (args: { id: string; clientIds: string[]; templateId: string | null; title: string }) => {
+      // Everyone gets a copy of the template as the server has it, so it must have the latest.
+      if (args.templateId) await ensureSaved([args.templateId])
+      return must(
         await supabase.rpc('create_live_session', {
           p_client_ids: args.clientIds,
-          p_scheduled_for: args.day,
+          // No date: only a date someone picks puts a workout on a calendar day. Once it's finished it
+          // shows on the day it was done.
+          p_scheduled_for: null as never,
           p_new_id: args.id,
           ...(args.templateId ? { p_template: args.templateId } : {}),
           ...(args.title.trim() ? { p_title: args.title.trim() } : {}),
         }),
-      ),
+      )
+    },
     (args) => args.id,
   )
 }
 
 export function useAddLiveParticipants() {
   return useLiveMutation(
-    async (args: { sessionId: string; clientIds: string[]; day: string }) =>
-      must(await supabase.rpc('add_live_participants', { p_session: args.sessionId, p_client_ids: args.clientIds, p_scheduled_for: args.day })),
+    async (args: { sessionId: string; clientIds: string[]; templateId: string | null }) => {
+      if (args.templateId) await ensureSaved([args.templateId])
+      return must(
+        await supabase.rpc('add_live_participants', { p_session: args.sessionId, p_client_ids: args.clientIds, p_scheduled_for: null as never }),
+      )
+    },
     (args) => args.sessionId,
   )
 }

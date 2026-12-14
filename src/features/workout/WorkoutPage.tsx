@@ -20,7 +20,7 @@ import { liveErrorMessage, useRemoveLiveParticipant } from '@/data/useLive'
 import { newBlockRow, newSetRow, useLiveWorkout, useWorkout, useWorkoutActions, workoutQuery } from '@/data/useWorkout'
 import { useCopyWorkout } from '@/data/useWorkouts'
 import { isUnsent, outbox, whenSettled } from '@/data/workoutQueue'
-import { cardioSettings, groupBlocks, groupOf, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
+import { cardioSettings, groupBlocks, groupOf, holdSettings, orderWithAfter, supersetOf, withSettings } from '@/lib/blocks'
 import { programDayLabel } from '@/lib/calendar'
 import { formatScheduled, formatTimestamp, lowerRelative } from '@/lib/dates'
 import { cleanExerciseName } from '@/lib/exercises'
@@ -121,17 +121,21 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const isCoach = useProfile().data?.is_coach ?? false
   // Whose workout this is and where it stands decide what you can change: see workoutAccess.
   const coaches = useCoaches()
-  const { isOwner, isTemplate, coachEdit, coachLive, live, liveHost, fromCoach, planLocked, readOnly, plan, log, notesLocked } = workoutAccess(
+  const mine = doc.owner_id === uid
+  const clients = useClients({ enabled: !mine })
+  const { isOwner, isTemplate, coachEdit, coachIn, live, liveHost, fromCoach, planLocked, readOnly, plan, log, notesLocked } = workoutAccess(
     doc,
     uid,
     coaches.data?.map((c) => c.id),
+    mine || !clients.data ? undefined : clients.byId.has(doc.owner_id),
   )
+  // The coach in a client's workout as it happens: running a live session, or stepping into one they train.
+  const withClient = liveHost || coachIn
   const coachName = doc.coach?.display_name || 'your coach'
   // A day of a program: a template that lives in the program rather than the library.
   const programDay = doc.program_id && doc.program_day != null ? { id: doc.program_id, day: doc.program_day } : null
   const program = useProgram(programDay?.id)
   const untitled = isTemplate && isCoach && !programDay ? 'Untitled template' : 'Untitled workout'
-  const clients = useClients({ enabled: !isOwner })
   const client = clients.byId.get(doc.owner_id)
   const ownerName = client?.name ?? 'Client'
   const firstName = ownerName.split(/\s+/)[0]
@@ -142,25 +146,27 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     ownerId: doc.owner_id,
     guarded: !isOwner || planLocked || live,
     onLocked: () => {
-      // Live, a refusal means the other phone just removed what was being changed, or the session ended.
-      if (live) {
-        void qc.fetchQuery({ ...workoutQuery(doc.id), staleTime: 0 }).then((latest) =>
-          toast.error(
-            latest?.live_session_id && latest.status !== 'completed'
-              ? 'That just changed on the other phone.'
-              : 'The live session ended, so the usual rules apply again.',
-            { id: `locked-${doc.id}` },
-          ),
-        )
+      if (isOwner && !live) {
+        toast.error(`This is ${coachName}'s plan, so only they can change it.`, { id: `locked-${doc.id}` })
         return
       }
-      toast.error(
-        isOwner
-          ? `This is ${coachName}'s plan, so only they can change it.`
-          : doc.status === 'in_progress'
-            ? `${firstName} already logged that set.`
-            : `${firstName} started this workout. You can still change the sets they haven't logged.`,
-        { id: `locked-${doc.id}` },
+      // Shared, a refusal means the other phone just removed what was being changed, the workout was
+      // finished, or the session ended.
+      void qc.fetchQuery({ ...workoutQuery(doc.id), staleTime: 0 }).then((latest) =>
+        toast.error(
+          !latest
+            ? 'This workout was deleted.'
+            : latest.status === 'completed'
+              ? isOwner
+                ? 'This workout was finished.'
+                : `${firstName} finished this workout.`
+              : live && !latest.live_session_id
+                ? 'The live session ended, so the usual rules apply again.'
+                : isOwner
+                  ? 'That just changed on the other phone.'
+                  : `That just changed on ${firstName}'s phone.`,
+          { id: `locked-${doc.id}` },
+        ),
       )
     },
   })
@@ -176,9 +182,9 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const trainFirst = openTrain || (!!doc.live_session_id && doc.status !== 'completed')
   const [ownMode, setMode] = useState<Mode>(isTemplate || (doc.status === 'planned' && !trainFirst) ? 'edit' : 'train')
   const [coachMode, setCoachMode] = useState<Mode>('train')
-  // A coach plans until the client starts, then watches what's logged and can adjust what's left; in a
-  // live session they switch between the two like the client. A client on their coach's plan trains it.
-  const mode: Mode = isOwner ? (planLocked ? 'train' : ownMode) : live || coachLive ? coachMode : coachEdit ? 'edit' : 'train'
+  // A coach plans until the client starts; once they're training (a live session, or any workout of a
+  // client's under way) the coach switches between the two like the client. A client on their coach's plan trains it.
+  const mode: Mode = isOwner ? (planLocked ? 'train' : ownMode) : live || coachIn ? coachMode : coachEdit ? 'edit' : 'train'
   const [expanded, setExpanded] = useState<Set<string>>(() => (trainFirst ? firstToTrain(doc.workout_blocks) : new Set()))
   const [reordering, setReordering] = useState(false)
   const [focusBlock, setFocusBlock] = useState<string | null>(null)
@@ -191,9 +197,20 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   const sheetProps = (type: SheetState['type']) => ({ open: sheetOpen && sheet.type === type, onOpenChange: setSheetOpen })
 
   const completed = doc.status === 'completed'
-  useWakeLock(mode === 'train' && !completed && !isTemplate && (isOwner || liveHost))
-  // Two people on one workout (a coach's, or a client's being watched) see each other's changes as they happen.
-  useLiveWorkout(doc.id, !isTemplate && !completed && (!isOwner || fromCoach))
+  useWakeLock(mode === 'train' && !completed && !isTemplate && (isOwner || withClient))
+  // Two people on one workout (a coach and the client training it, or a live session) see each other's
+  // changes as they happen. A coach can step into any workout a client of theirs is training, so a client
+  // with a coach follows their own workouts too.
+  const hasCoach = (coaches.data?.length ?? 0) > 0
+  const coachNotice = useRef(0)
+  useLiveWorkout(doc.id, !isTemplate && !completed && (!isOwner || fromCoach || hasCoach), (edit) => {
+    // On your own workout, outside a live session, say once in a while that your coach is changing it.
+    if (!isOwner || live || edit.by === uid || Date.now() - coachNotice.current < 120_000) return
+    const coach = coaches.data?.find((c) => c.id === edit.by)
+    if (!coach) return
+    coachNotice.current = Date.now()
+    toast(`${coach.name} is updating your workout`, { id: `coach-edit-${doc.id}`, description: 'Their changes show as they make them.' })
+  })
 
   // Leaving an empty page discards it: one of your own, or one you just put on a client's calendar.
   const alive = useRef(true)
@@ -288,10 +305,13 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
     scrollTo(block.id)
   }
 
-  // A cardio exercise starts out counting time and distance, without a weight. A one-off has no max to
-  // take a percentage of, so it starts without the % column.
-  const startingSettings = (exercise: Exercise) =>
-    exercise.one_off ? { percent: false } : exercise.category === 'Cardio' ? cardioSettings(exercise.name, units.unit) : {}
+  // A hold (a plank, a wall sit) starts out counting seconds, and a cardio exercise time and distance,
+  // without a weight. A one-off has no max to take a percentage of, so it starts without the % column.
+  const startingSettings = (exercise: Exercise) => {
+    const hold = holdSettings(exercise.name, exercise.equipment)
+    if (exercise.one_off) return { ...hold, percent: false }
+    return hold ?? (exercise.category === 'Cardio' ? cardioSettings(exercise.name, units.unit) : {})
+  }
 
   // A name typed in for this workout: the exercise you already have by that name, so its history carries
   // on, or else a new one-off, kept out of your exercise lists.
@@ -433,7 +453,8 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
   }
 
   const reorder = () => {
-    setMode('edit')
+    if (isOwner) setMode('edit')
+    else setCoachMode('edit')
     setReordering(true)
   }
   const canReorder = plan === 'full' && doc.workout_blocks.length > 1
@@ -512,6 +533,10 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
               onConfirm: leaveSession,
             },
       }
+    }
+    if (coachIn) {
+      // The client's to keep or delete; the coach saves a copy, or reorders it with them.
+      return { title: doc.title || 'Untitled workout', items: [saveItem, ...reorderItems] }
     }
     if (coachEdit) {
       return {
@@ -624,16 +649,16 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
 
         <UnsavedNotice workoutId={doc.id} className="-mt-1 mb-5" />
 
-        {coachEdit && <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">You can change this until {firstName} starts it.</p>}
-        {coachLive && (
+        {coachEdit && <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">You can change this until {firstName} finishes it.</p>}
+        {coachIn && (
           <p className="-mt-2 mb-4 px-0.5 text-footnote text-muted">
-            {firstName} is training this now. In Edit, change the weights and reps of the sets they haven't logged; they'll see it right away.
+            {firstName} is training this now. You can change anything in it, sets they've logged included; they'll see it right away.
           </p>
         )}
 
         {live && <LiveStrip doc={doc} host={liveHost} coachName={coachName} />}
 
-        {((isOwner && !isTemplate && !planLocked) || coachLive || liveHost) && (
+        {((isOwner && !isTemplate && !planLocked) || withClient) && (
           <SegmentedControl<Mode>
             aria-label="Mode"
             className="-mt-1 mb-5"
@@ -730,11 +755,11 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
           ) : doc.status === 'planned' ? (
             <Button size="lg" block onClick={startWorkout}>
               <Play className="size-[18px] fill-current" />
-              {liveHost ? `Start ${firstName}'s workout` : 'Start workout'}
+              {withClient ? `Start ${firstName}'s workout` : 'Start workout'}
             </Button>
           ) : (
             <Button size="lg" block onClick={() => openSheet({ type: 'finish' })}>
-              {liveHost ? `Finish for ${firstName}` : 'Finish workout'}
+              {withClient ? `Finish for ${firstName}` : 'Finish workout'}
             </Button>
           )}
         </BottomBar>
@@ -770,7 +795,7 @@ function WorkoutView({ doc }: { doc: WorkoutDoc }) {
           <FinishSheet
             {...sheetProps('finish')}
             onFinished={
-              liveHost
+              withClient
                 ? () => {
                     setSheetOpen(false)
                     toast.success(`${firstName}'s workout is finished`, { description: 'Saved to their history.' })

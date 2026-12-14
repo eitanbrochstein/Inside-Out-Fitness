@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router'
 import { useCreateWorkout, type NewWorkout } from '@/data/useWorkouts'
 
-/** Creates an empty workout (or template), dated today unless told otherwise, and opens it ready for a title. */
+/** Creates an empty workout (or template), undated unless given a day, and opens it ready for a title. */
 export function useOpenBlank(kind: 'workout' | 'template' = 'workout') {
   const navigate = useNavigate()
   const create = useCreateWorkout()
@@ -12,7 +12,7 @@ export function useOpenBlank(kind: 'workout' | 'template' = 'workout') {
   }
 }
 
-/** The same for today, as a click handler. */
+/** The same with no date, as a click handler. */
 export function useNewWorkout(kind: 'workout' | 'template' = 'workout') {
   const openBlank = useOpenBlank(kind)
   return () => openBlank()
